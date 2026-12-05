@@ -1,54 +1,123 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   Accessibility,
   ArrowRight,
   Building2,
   CalendarDays,
   ChevronRight,
+  Clock3,
   Compass,
   Home,
   Info,
   MapPin,
-  Menu,
   Navigation,
   Search,
   Sparkles,
+  Store,
   Ticket,
-  Utensils,
-  X
+  Utensils
 } from "lucide-react";
 import VenueMapView from "./VenueMapView.jsx";
+import NaviAssistant from "./NaviAssistant.jsx";
 import { CORE_DESTINATIONS, VENUE_LOCATIONS } from "./venueGraph.js";
+import {
+  EXPO2_EXHIBITORS,
+  SUMMIT_AGENDA,
+  SUMMIT_PAVILIONS
+} from "./summitData.js";
 import "./styles.css";
 
-const nav = ["Overview", "Venue map", "Agenda", "Visitor guide"];
+const nav = ["Overview", "Venue map", "Exhibitors", "Agenda", "Visitor guide"];
 
 function App() {
   const [tab, setTab] = useState("Overview");
+  const [mapMode, setMapMode] = useState("campus"); // "campus" | "expo2"
   const [source, setSource] = useState("Gate");
-  const [destination, setDestination] = useState("Expo Area 1");
-  const [menu, setMenu] = useState(false);
+  const [destination, setDestination] = useState("Expo Area 2");
+  const [expo2Source, setExpo2Source] = useState("Main Entry (Left Side)");
+  const [expo2Dest, setExpo2Dest] = useState("28");
   const [chat, setChat] = useState(false);
 
-  const goMap = (destName, srcName) => {
+  // Exhibitors filters
+  const [exQuery, setExQuery] = useState("");
+  const [exFilter, setExFilter] = useState("all");
+
+  // Agenda day filter
+  const [dayFilter, setDayFilter] = useState("All Days");
+
+  const goCampusMap = (destName, srcName) => {
     if (srcName) setSource(srcName);
-    setDestination(destName || "Expo Area 1");
+    setDestination(destName || "Expo Area 2");
+    setMapMode("campus");
     setTab("Venue map");
-    setMenu(false);
     if (typeof window !== "undefined" && window.speechSynthesis) {
       window.speechSynthesis.cancel();
     }
   };
+
+  const goExpo2Booth = (boothOrSpace) => {
+    setExpo2Source("Main Entry (Left Side)");
+    setExpo2Dest(boothOrSpace || "28");
+    setMapMode("expo2");
+    setTab("Venue map");
+    if (typeof window !== "undefined" && window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+    }
+  };
+
+  const filteredExhibitors = useMemo(() => {
+    const q = exQuery.trim().toLowerCase();
+    const allItems = [
+      ...EXPO2_EXHIBITORS.map((e) => ({ ...e, kind: "expo2" })),
+      ...SUMMIT_PAVILIONS.map((p) => ({ ...p, kind: "pavilion" }))
+    ];
+    return allItems.filter((item) => {
+      if (exFilter === "expo2" && item.kind !== "expo2") return false;
+      if (exFilter === "pavilions" && item.kind !== "pavilion") return false;
+      if (
+        exFilter === "tech" &&
+        !/(ai|tech|iot|ev|mobility|neuro|edtech|fintech|clean|climate)/i.test(item.sector)
+      ) {
+        return false;
+      }
+      if (
+        exFilter === "food" &&
+        !/(food|wellness|honey|spice|bakery|nutrition|extracts)/i.test(item.sector)
+      ) {
+        return false;
+      }
+      if (
+        exFilter === "crafts" &&
+        !/(handloom|craft|decor|design|apparel|fashion|textile|artisan|heritage)/i.test(
+          item.sector
+        )
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        item.company.toLowerCase().includes(q) ||
+        item.sector.toLowerCase().includes(q) ||
+        item.group.toLowerCase().includes(q) ||
+        String(item.booth).toLowerCase().includes(q)
+      );
+    });
+  }, [exQuery, exFilter]);
+
+  const filteredAgenda = useMemo(() => {
+    if (dayFilter === "All Days") return SUMMIT_AGENDA;
+    return SUMMIT_AGENDA.filter((s) => s.day === dayFilter);
+  }, [dayFilter]);
 
   return (
     <div className="app">
       <div className="topline">
         <div className="wrap topin">
           <span>
-            <i /> TELANGANA GLOBAL SUMMIT · BHARAT FUTURE CITY
+            <i /> TELANGANA GLOBAL SUMMIT · DECEMBER 7–9, 2026
           </span>
           <span>
-            Ideas. Investment. Innovation. <b>•</b> Hyderabad, Telangana
+            Telangana Rising 2047 <b>•</b> Bharat Future City, Hyderabad
           </span>
         </div>
       </div>
@@ -57,26 +126,24 @@ function App() {
         <div className="wrap head">
           <button
             className="brand"
-            onClick={() => {
-              setTab("Overview");
-              setMenu(false);
-            }}
+            onClick={() => setTab("Overview")}
           >
-            <span className="mark">N</span>
+            <img
+              src="/navaigator-logo.png"
+              alt="NavAIgator"
+              className="brand-logo"
+            />
             <span>
               <b>NavAIgator</b>
-              <small>YOUR SUMMIT. ONE CONNECTED EXPERIENCE.</small>
+              <small>TELANGANA GLOBAL SUMMIT · BHARAT FUTURE CITY</small>
             </span>
           </button>
 
-          <nav className={menu ? "open" : ""}>
+          <nav>
             {nav.map((n) => (
               <button
                 className={tab === n ? "active" : ""}
-                onClick={() => {
-                  setTab(n);
-                  setMenu(false);
-                }}
+                onClick={() => setTab(n)}
                 key={n}
               >
                 {n}
@@ -86,17 +153,10 @@ function App() {
 
           <div className="headright">
             <span className="live">
-              <i /> Summit guide
+              <i /> Live Guide
             </span>
             <button className="askbtn" onClick={() => setChat(true)}>
               <Sparkles size={15} /> Ask Navi
-            </button>
-            <button
-              className="menubtn"
-              onClick={() => setMenu(!menu)}
-              aria-label="Toggle navigation menu"
-            >
-              {menu ? <X /> : <Menu />}
             </button>
           </div>
         </div>
@@ -107,85 +167,84 @@ function App() {
           <section className="hero">
             <div className="wrap herogrid">
               <div className="herotxt">
-                <span className="eyebrow">WELCOME TO BHARAT FUTURE CITY</span>
+                <span className="eyebrow">
+                  TELANGANA RISING VISION 2047 · BHARAT FUTURE CITY
+                </span>
                 <h1>
-                  Discover what’s next.
+                  Ideas. Investment.
                   <br />
-                  <em>Find your way there.</em>
+                  <em>Find every space effortlessly.</em>
                 </h1>
                 <p>
-                  Experience the Telangana Global Summit with NavAIgator — your
-                  connected mobile guide with A* optimal wayfinding, turn-by-turn
-                  voice directions, and interactive campus maps across Bharat
-                  Future City.
+                  Welcome to the official summit wayfinding companion at Bharat
+                  Future City. Explore flagship pavilions, navigate directly to
+                  67+ Women Enterprise booths inside Expo Area 2, and follow
+                  voice-guided directions with ease.
                 </p>
                 <div className="actions">
-                  <button className="primary" onClick={() => goMap()}>
-                    Explore the venue <ArrowRight size={16} />
+                  <button className="primary" onClick={() => goCampusMap("Expo Area 2", "Gate")}>
+                    Explore Campus Map <ArrowRight size={16} />
                   </button>
-                  <button
-                    className="outline"
-                    onClick={() => setTab("Visitor guide")}
-                  >
-                    <Compass size={15} /> Visitor information
+                  <button className="outline" onClick={() => setTab("Exhibitors")}>
+                    <Store size={15} /> Browse Exhibitors
                   </button>
                 </div>
                 <div className="stats">
                   <span>
-                    <b>{VENUE_LOCATIONS.length}</b> mapped zones
+                    <b>67+</b> Expo 2 booths
                   </span>
                   <span>
-                    <b>A*</b> optimal routing
+                    <b>115+</b> Summit sessions
                   </span>
                   <span>
-                    <b>900×450m</b> campus scale
+                    <b>{CORE_DESTINATIONS.length}</b> Major halls
                   </span>
                 </div>
               </div>
               <div className="heroimage">
                 <div className="herooverlay" />
                 <div className="hero-card">
-                  <span className="tag">FEATURED SESSION</span>
-                  <b>Women Enterprise</b>
-                  <small>9:30 AM · Expo – 2</small>
+                  <span className="tag">FEATURED PAVILION</span>
+                  <b>Telangana Women Enterprises</b>
+                  <small>Expo Area 2 · 67 Exhibitors & B2B Lounge</small>
                 </div>
                 <div className="hero-caption">
-                  TELANGANA GLOBAL SUMMIT · BHARAT FUTURE CITY
+                  TELANGANA GLOBAL SUMMIT · HYDERABAD
                 </div>
               </div>
             </div>
           </section>
 
           <section className="wrap shortcuts">
-            <button onClick={() => goMap()}>
+            <button onClick={() => goCampusMap("Expo Area 2", "Gate")}>
               <MapPin />
               <span>
-                <b>Explore summit destinations</b>
-                <small>A* routes between any two spaces</small>
+                <b>Campus Navigation</b>
+                <small>Turn-by-turn routes across all halls</small>
               </span>
               <ChevronRight />
             </button>
-            <button onClick={() => goMap("Telangana Pavilion", "Gate")}>
-              <Building2 />
+            <button onClick={() => goExpo2Booth("28")}>
+              <Store />
               <span>
-                <b>Discover Telangana</b>
-                <small>Visit the Telangana Pavilion</small>
+                <b>Expo 2 Booth Map</b>
+                <small>Locate stalls inside Women Enterprises Pavilion</small>
               </span>
               <ChevronRight />
             </button>
             <button onClick={() => setTab("Agenda")}>
               <CalendarDays />
               <span>
-                <b>Summit highlights</b>
-                <small>Featured sessions and gatherings</small>
+                <b>Summit Agenda</b>
+                <small>Plenaries, conclaves & session venues</small>
               </span>
               <ChevronRight />
             </button>
-            <button onClick={() => setTab("Visitor guide")}>
-              <Ticket />
+            <button onClick={() => setChat(true)}>
+              <Sparkles />
               <span>
-                <b>Plan your visit</b>
-                <small>Helpful information for attendees</small>
+                <b>Ask Navi AI</b>
+                <small>Instant Toilet, Water & Booth finder</small>
               </span>
               <ChevronRight />
             </button>
@@ -194,45 +253,47 @@ function App() {
           <section className="wrap section">
             <div className="secthead">
               <div>
-                <span className="eyebrow">YOUR SUMMIT, MADE ACCESSIBLE</span>
+                <span className="eyebrow">EXPO AREA 2 SPOTLIGHT</span>
                 <h2>
-                  One destination. <em>Many opportunities.</em>
+                  Telangana Women Enterprises <em>Pavilion.</em>
                 </h2>
                 <p>
-                  Move confidently between the spaces shaping Telangana’s next
-                  chapter.
+                  Featuring innovators backed by WE Hub, SIE, ALEAP, FICCI,
+                  GYIP & NABARD — all navigable booth by booth.
                 </p>
               </div>
-              <button className="textlink" onClick={() => setTab("Venue map")}>
-                Open venue map <ArrowRight size={15} />
+              <button className="textlink" onClick={() => setTab("Exhibitors")}>
+                View all exhibitors <ArrowRight size={15} />
               </button>
             </div>
+
             <div className="explorecard">
               <div className="exploreicon">
                 <Compass />
               </div>
               <div>
-                <span className="eyebrow">START EXPLORING</span>
-                <h3>Explore Bharat Future City</h3>
+                <span className="eyebrow">INDOOR BOOTH FINDER</span>
+                <h3>67 Exhibitors · Food Court · B2B Lounge</h3>
                 <p>
-                  Pinch, zoom, and pan across the summit floorplan just like a
-                  map app — pick any source and destination for step-by-step
-                  voice and text guidance.
+                  Search any participating company, inspect its provisional
+                  booth, and launch indoor aisle-by-aisle voice directions from
+                  the pavilion entrance straight to their stall.
                 </p>
                 <div className="chips">
                   {[
-                    "A* shortest road routing",
-                    "Turn-by-turn voice steps",
-                    "Pinch & zoom map"
+                    "AI & DeepTech",
+                    "CleanTech & EV",
+                    "Food & Wellness",
+                    "Handloom & Crafts"
                   ].map((x) => (
                     <span key={x}>{x}</span>
                   ))}
                 </div>
               </div>
               <div className="explorefoot">
-                <b>{CORE_DESTINATIONS.length} core halls</b>
-                <button className="primary" onClick={() => goMap()}>
-                  Explore now <ArrowRight size={14} />
+                <b>67 Stalls + Food Court</b>
+                <button className="primary" onClick={() => goExpo2Booth("28")}>
+                  Open Expo 2 Map <ArrowRight size={14} />
                 </button>
               </div>
             </div>
@@ -243,31 +304,31 @@ function App() {
               <div>
                 <span className="eyebrow">POWERED BY NavAIgator</span>
                 <h2>
-                  Less searching.
+                  Built for the summit stage.
                   <br />
-                  <em>More meaningful connections.</em>
+                  <em>Designed for your phone.</em>
                 </h2>
                 <p>
-                  A mobile-first venue companion that helps summit visitors
-                  discover destinations and navigate Bharat Future City with
-                  clarity.
+                  Whether you are heading from the Main Gate to a keynote
+                  plenary or locating an exhibitor stall inside Expo Area 2,
+                  NavAIgator keeps every step effortless.
                 </p>
-                <button className="primary" onClick={() => goMap()}>
-                  Find a destination <Navigation size={15} />
+                <button className="primary" onClick={() => goCampusMap("Expo Area 2", "Gate")}>
+                  Start Navigating <Navigation size={15} />
                 </button>
               </div>
               <div className="featurepoints">
                 <span>
-                  <MapPin /> Any-to-any A* routes
+                  <MapPin /> Pinch & zoom venue maps
                 </span>
                 <span>
-                  <Search /> Instant space search
+                  <Store /> 67 Expo 2 booth routes
                 </span>
                 <span>
-                  <CalendarDays /> Summit highlights
+                  <CalendarDays /> Official summit agenda
                 </span>
                 <span>
-                  <Info /> Turn-by-turn guidance
+                  <Info /> Instant amenity locator
                 </span>
               </div>
             </div>
@@ -277,49 +338,180 @@ function App() {
 
       {tab === "Venue map" && (
         <VenueMapView
+          mapMode={mapMode}
+          setMapMode={setMapMode}
           source={source}
           setSource={setSource}
           destination={destination}
           setDestination={setDestination}
+          expo2Source={expo2Source}
+          setExpo2Source={setExpo2Source}
+          expo2Dest={expo2Dest}
+          setExpo2Dest={setExpo2Dest}
         />
+      )}
+
+      {tab === "Exhibitors" && (
+        <section className="wrap page">
+          <div className="pagetitle">
+            <div>
+              <span className="eyebrow">BHARAT FUTURE CITY · EXHIBITOR DIRECTORY</span>
+              <h1>
+                Summit <em>Exhibitors & Pavilions.</em>
+              </h1>
+              <p>
+                Explore all 67 enterprises at Expo Area 2 alongside flagship
+                summit showcases. Expo 2 booth numbers are provisional pending
+                final stall allotment.
+              </p>
+            </div>
+            <span className="schematic">
+              {filteredExhibitors.length} exhibitors shown
+            </span>
+          </div>
+
+          <div className="filterbar">
+            <div className="search">
+              <Search size={15} />
+              <input
+                value={exQuery}
+                onChange={(e) => setExQuery(e.target.value)}
+                placeholder="Search company, booth number, or sector..."
+              />
+            </div>
+            <div className="filter-chips">
+              {[
+                ["all", "All"],
+                ["expo2", "Expo 2 (67)"],
+                ["tech", "Tech & AI"],
+                ["food", "Food & Wellness"],
+                ["crafts", "Crafts & Apparel"],
+                ["pavilions", "Summit Pavilions"]
+              ].map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={exFilter === id ? "active" : ""}
+                  onClick={() => setExFilter(id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="exgrid">
+            {filteredExhibitors.map((item) => (
+              <article
+                className={`excard ${item.featured ? "excard-featured" : ""}`}
+                key={item.id}
+              >
+                <div className="exvisual">
+                  <span className="ex-booth-tag">
+                    {item.kind === "expo2" ? `Booth ${item.booth}` : item.booth}
+                  </span>
+                  <small>{item.group}</small>
+                </div>
+                <div className="exbody">
+                  <h3>{item.company}</h3>
+                  <p className="ex-sector">{item.sector}</p>
+                  {item.summary ? (
+                    <p className="ex-desc">{item.summary}</p>
+                  ) : (
+                    <p className="ex-desc">
+                      {item.pavilionLabel} · Provisional stall placement
+                    </p>
+                  )}
+                  <div className="exfoot">
+                    <small>
+                      <MapPin size={12} /> {item.pavilion}
+                    </small>
+                    {item.kind === "expo2" ? (
+                      <button
+                        type="button"
+                        className="find-booth-btn"
+                        onClick={() => goExpo2Booth(item.booth)}
+                      >
+                        Find Booth <ArrowRight size={13} />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="find-booth-btn"
+                        onClick={() => goCampusMap(item.pavilion, "Gate")}
+                      >
+                        Navigate <ArrowRight size={13} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+          {filteredExhibitors.length === 0 && (
+            <p className="empty">No matching exhibitor found. Try another search term.</p>
+          )}
+        </section>
       )}
 
       {tab === "Agenda" && (
         <section className="wrap page">
           <div className="pagetitle">
             <div>
-              <span className="eyebrow">SUMMIT HIGHLIGHTS</span>
+              <span className="eyebrow">DECEMBER 7–9, 2026 · OFFICIAL PROGRAMME</span>
               <h1>
-                Ideas that <em>move us forward.</em>
+                Summit <em>Agenda & Conclaves.</em>
               </h1>
               <p>
-                Discover conversations and initiatives shaping enterprise,
-                innovation and opportunity.
+                Key plenaries, sectoral conclaves, and innovation forums shaping
+                Telangana Rising 2047 across Bharat Future City.
               </p>
             </div>
-            <span className="count">Featured session</span>
+            <span className="count">{filteredAgenda.length} featured tracks</span>
           </div>
+
+          <div className="filter-chips agenda-days">
+            {["All Days", "Day 1 · Dec 7", "Day 2 · Dec 8", "Day 3 · Dec 9"].map(
+              (d) => (
+                <button
+                  key={d}
+                  type="button"
+                  className={dayFilter === d ? "active" : ""}
+                  onClick={() => setDayFilter(d)}
+                >
+                  {d}
+                </button>
+              )
+            )}
+          </div>
+
           <div className="agenda">
-            <article className="session">
-              <div className="sessiontime">
-                <b>9:30 AM</b>
-                <small>Expo – 2</small>
-              </div>
-              <div className="sessionbody">
-                <span className="sessiontype">FEATURED SESSION</span>
-                <h3>Women Enterprise</h3>
-                <p>
-                  <Sparkles size={13} /> Celebrating women-led enterprise,
-                  ambition and impact
-                </p>
-                <small>
-                  <MapPin size={12} /> Expo – 2 · Bharat Future City
-                </small>
-              </div>
-              <button onClick={() => goMap("Expo Area 2")}>
-                View location <ArrowRight size={14} />
-              </button>
-            </article>
+            {filteredAgenda.map((s) => (
+              <article
+                className={`session ${s.featured ? "session-featured" : ""}`}
+                key={s.id}
+              >
+                <div className="sessiontime">
+                  <b>{s.time}</b>
+                  <small>{s.day}</small>
+                </div>
+                <div className="sessionbody">
+                  <span className="sessiontype">{s.track}</span>
+                  <h3>{s.title}</h3>
+                  <p>{s.summary}</p>
+                  <small>
+                    <MapPin size={12} /> {s.hallLabel}
+                  </small>
+                </div>
+                <button
+                  type="button"
+                  className="session-nav-btn"
+                  onClick={() => goCampusMap(s.venue, "Gate")}
+                >
+                  Navigate <ArrowRight size={14} />
+                </button>
+              </article>
+            ))}
           </div>
         </section>
       )}
@@ -332,49 +524,52 @@ function App() {
               <h1>
                 Make every moment <em>count.</em>
               </h1>
-              <p>Useful pointers for exploring the Telangana Global Summit.</p>
+              <p>
+                Quick pointers for navigating Bharat Future City, finding Expo
+                2 booths, dining halls, and visitor amenities.
+              </p>
             </div>
           </div>
           <div className="guidegrid">
             <article className="guidecard">
               <MapPin />
-              <h3>Explore the venue</h3>
+              <h3>Campus Wayfinder</h3>
               <p>
-                Browse the interactive summit map and compute optimal A* walking
-                routes between any two spaces.
+                Get instant turn-by-turn walking guidance between the Main Gate,
+                Inaugural Hall, Expo Areas 1–6, and lounges.
               </p>
-              <button onClick={() => goMap()}>
-                Open venue map <ArrowRight size={14} />
+              <button onClick={() => goCampusMap("Expo Area 2", "Gate")}>
+                Open Campus Map <ArrowRight size={14} />
               </button>
             </article>
             <article className="guidecard">
-              <Building2 />
-              <h3>Telangana Pavilion</h3>
+              <Store />
+              <h3>Expo 2 Booth Finder</h3>
               <p>
-                Discover the state’s showcase and explore the opportunities
-                presented at the summit.
+                Explore all 67 Women Enterprise stalls, SERP / MEPMA showcase,
+                B2B Lounge, and Stage inside Expo Area 2.
               </p>
-              <button onClick={() => goMap("Telangana Pavilion", "Gate")}>
-                Find pavilion <ArrowRight size={14} />
+              <button onClick={() => goExpo2Booth("28")}>
+                Find a Booth <ArrowRight size={14} />
               </button>
             </article>
             <article className="guidecard">
               <Utensils />
-              <h3>Dining & refreshments</h3>
+              <h3>Dining & Food Courts</h3>
               <p>
-                Find General Dining – 1, General Dining – 2, and the AVGC Food
-                Court on the venue layout.
+                Locate General Dining – 1 & 2, AVGC Food Court, or the Expo 2
+                Food Court (Stalls 68–73).
               </p>
-              <button onClick={() => goMap("AVGC Food Court", "Gate")}>
-                Find dining <ArrowRight size={14} />
+              <button onClick={() => goCampusMap("AVGC Food Court", "Gate")}>
+                Find Dining <ArrowRight size={14} />
               </button>
             </article>
             <article className="guidecard">
               <Accessibility />
-              <h3>Need assistance?</h3>
+              <h3>Toilets, Water & Smoking</h3>
               <p>
-                Use the destination search or ask Navi for help discovering
-                summit spaces.
+                Ask Navi for instant left/right directions to the nearest
+                restroom, water dispenser, or smoking zone from where you stand.
               </p>
               <button onClick={() => setChat(true)}>
                 Ask Navi <ArrowRight size={14} />
@@ -387,85 +582,39 @@ function App() {
       <footer>
         <div className="wrap foot">
           <div className="brand">
-            <span className="mark">N</span>
+            <img
+              src="/navaigator-logo.png"
+              alt="NavAIgator"
+              className="brand-logo"
+            />
             <span>
               <b>NavAIgator</b>
-              <small>YOUR SUMMIT. ONE CONNECTED EXPERIENCE.</small>
+              <small>TELANGANA GLOBAL SUMMIT · BHARAT FUTURE CITY</small>
             </span>
           </div>
           <div>
             <b>Discover. Connect. Navigate.</b>
-            <p>A connected summit experience for Bharat Future City.</p>
+            <p>
+              Intelligent indoor & campus navigation for Bharat Future City.
+            </p>
           </div>
           <div className="powered">
-            <small>VENUE EXPERIENCE TECHNOLOGY</small>
+            <small>OFFICIAL SUMMIT COMPANION</small>
             <b>NavAIgator</b>
           </div>
         </div>
         <div className="wrap footbottom">
           <span>© 2026 NavAIgator · Telangana Global Summit</span>
-          <span>Venue layout supplied for summit navigation</span>
+          <span>Bharat Future City · Hyderabad</span>
         </div>
       </footer>
 
-      {chat && (
-        <div className="shade" onClick={() => setChat(false)}>
-          <section className="chat" onClick={(e) => e.stopPropagation()}>
-            <header>
-              <span className="chatlogo">
-                <Sparkles />
-              </span>
-              <div>
-                <b>Navi</b>
-                <small>NavAIgator · Telangana Global Summit</small>
-              </div>
-              <button onClick={() => setChat(false)} aria-label="Close Navi">
-                <X />
-              </button>
-            </header>
-            <div className="chatbody">
-              <div className="chatwelcome">
-                <Sparkles />
-                <h3>
-                  Your summit,
-                  <br />
-                  one conversation away.
-                </h3>
-                <p>Choose a destination to explore on the venue map.</p>
-                <div>
-                  {CORE_DESTINATIONS.slice(0, 6).map((d) => (
-                    <button
-                      key={d}
-                      onClick={() => {
-                        setChat(false);
-                        goMap(d);
-                      }}
-                    >
-                      {d}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                const q = e.currentTarget.elements.ask.value.toLowerCase();
-                const match = VENUE_LOCATIONS.find((l) =>
-                  l.name.toLowerCase().includes(q)
-                );
-                setChat(false);
-                goMap(match ? match.id : "Expo Area 1");
-              }}
-            >
-              <input name="ask" placeholder="Search any venue space..." />
-              <button aria-label="Go to venue space">
-                <Search />
-              </button>
-            </form>
-          </section>
-        </div>
-      )}
+      <NaviAssistant
+        open={chat}
+        onClose={() => setChat(false)}
+        onOpenCampusRoute={(dest, src) => goCampusMap(dest, src)}
+        onOpenExpo2Booth={(booth) => goExpo2Booth(booth)}
+      />
 
       <button className="chatfab" onClick={() => setChat(true)}>
         <Sparkles size={16} /> Ask Navi
@@ -488,18 +637,18 @@ function App() {
           <span>Map</span>
         </button>
         <button
+          className={tab === "Exhibitors" ? "active" : ""}
+          onClick={() => setTab("Exhibitors")}
+        >
+          <Store size={18} />
+          <span>Exhibitors</span>
+        </button>
+        <button
           className={tab === "Agenda" ? "active" : ""}
           onClick={() => setTab("Agenda")}
         >
           <CalendarDays size={18} />
           <span>Agenda</span>
-        </button>
-        <button
-          className={tab === "Visitor guide" ? "active" : ""}
-          onClick={() => setTab("Visitor guide")}
-        >
-          <Compass size={18} />
-          <span>Guide</span>
         </button>
         <button onClick={() => setChat(true)}>
           <Sparkles size={18} />
