@@ -1,13 +1,13 @@
 // Bharat Future City venue graph calibrated to tgis-floorplan.svg (viewBox 0 0 1190.25 842.25)
-// Outer perimeter (service) road spans x: 104..1064 (960 SVG units = 900 m), y: 190..795 (605 SVG units = 450 m).
+// Supports both Showcase Inside Routing (default from Gate/Registration/Admin) and Direct Road Routing.
 
 export const MAP_WIDTH = 1190.25;
 export const MAP_HEIGHT = 842.25;
 export const PERIMETER_LENGTH_M = 900;
 export const PERIMETER_BREADTH_M = 450;
 
-const METERS_PER_X = PERIMETER_LENGTH_M / (1064 - 104); // 900 / 960
-const METERS_PER_Y = PERIMETER_BREADTH_M / (795 - 190); // 450 / 605
+const METERS_PER_X = PERIMETER_LENGTH_M / (1064 - 104);
+const METERS_PER_Y = PERIMETER_BREADTH_M / (795 - 190);
 
 export function svgDistMeters(a, b) {
   const dx = (b.x - a.x) * METERS_PER_X;
@@ -25,83 +25,91 @@ export const VENUE_LOCATIONS = [
     nodeId: "LOC_GATE",
     x: 42,
     y: 474,
+    box: { x: 4, y: 435, w: 60, h: 80 },
     relation: "Main summit entrance facing Installation, between Registration and Sand Art."
   },
   {
-    id: "Expo Area 1",
-    name: "Expo Area 1",
-    shortName: "EXPO 1",
-    category: "Exhibition",
-    core: true,
-    nodeId: "LOC_EXPO1",
-    x: 296,
-    y: 474,
-    relation: "Located between Admin Block and Inaugural Hanger, beside Expo 1 Dining Area."
-  },
-  {
-    id: "Expo Area 2",
-    name: "Expo Area 2",
-    shortName: "EXPO 2",
+    id: "Women Enterprise Pavilion",
+    name: "Women Enterprise Pavilion",
+    shortName: "Women Enterprise (Expo 2)",
     category: "Exhibition",
     core: true,
     nodeId: "LOC_EXPO2",
     x: 790,
     y: 348,
-    relation: "Situated opposite Ministers Lounge, between General Dining – 1 and Expo Area 3."
+    box: { x: 678, y: 300, w: 239, h: 94 },
+    relation: "Telangana Women Enterprises Pavilion (Expo 2) — opposite Stage Area, below General Dining – 1."
+  },
+  {
+    id: "Expo Area 1",
+    name: "Expo Area 1",
+    shortName: "Expo 1",
+    category: "Exhibition",
+    core: true,
+    nodeId: "LOC_EXPO1",
+    x: 296,
+    y: 474,
+    box: { x: 263, y: 207, w: 69, h: 458 },
+    relation: "Located between Admin Block and Inaugural Hanger, beside Expo 1 Dining Area."
   },
   {
     id: "Expo Area 3",
     name: "Expo Area 3",
-    shortName: "EXPO 3",
+    shortName: "Expo 3",
     category: "Exhibition",
     core: true,
     nodeId: "LOC_EXPO3",
     x: 982,
     y: 390,
-    relation: "Positioned along the Service Road across from General Dining – 2, beside Expo Area 2 and Expo Area 4."
+    box: { x: 938, y: 232, w: 92, h: 323 },
+    relation: "Positioned along the Service Road across from General Dining – 2, beside Women Enterprise Pavilion and Expo Area 4."
   },
   {
     id: "Expo Area 4",
     name: "Expo Area 4",
-    shortName: "EXPO 4",
+    shortName: "Expo 4",
     category: "Exhibition",
     core: true,
     nodeId: "LOC_EXPO4",
     x: 840,
     y: 625,
+    box: { x: 705, y: 596, w: 340, h: 61 },
     relation: "Located beside VVIP Dining and Stage Area, across the Service Road from AVGC Food Court."
   },
   {
     id: "Expo Area 5",
     name: "Expo Area 5",
-    shortName: "EXPO 5",
+    shortName: "Expo 5",
     category: "Exhibition",
     core: true,
     nodeId: "LOC_EXPO5",
     x: 840,
     y: 734,
-    relation: "Positioned right along the Service Road beside VVIP Dining and Expo Area 4."
+    box: { x: 700, y: 698, w: 338, h: 70 },
+    relation: "Positioned along the Service Road beside VVIP Dining and Expo Area 4."
   },
   {
     id: "Expo Area 6",
     name: "Expo Area 6",
-    shortName: "EXPO 6",
+    shortName: "Expo 6",
     category: "Exhibition",
     core: true,
     nodeId: "LOC_EXPO6",
     x: 731,
     y: 108,
+    box: { x: 462, y: 74, w: 518, h: 69 },
     relation: "Located across the Service Road bridges in front of Raksha Outdoor Display, opposite General Dining – 1."
   },
   {
     id: "Inaugural Hall",
     name: "Inaugural Hall",
-    shortName: "Inaugural Hanger",
+    shortName: "Inaugural Hall",
     category: "Keynote",
     core: true,
     nodeId: "LOC_INAUGURAL",
     x: 390,
     y: 356,
+    box: { x: 348, y: 266, w: 87, h: 181 },
     relation: "Located beside Expo Area 1 and Hanger Area, opposite Organizer Office."
   },
   {
@@ -113,28 +121,31 @@ export const VENUE_LOCATIONS = [
     nodeId: "LOC_TELANGANA",
     x: 392,
     y: 565,
+    box: { x: 348, y: 502, w: 87, h: 146 },
     relation: "Situated beside Hanger Area and Inaugural Hanger, opposite Holding Area."
   },
   {
     id: "General Dining – 1",
     name: "General Dining – 1",
-    shortName: "General Dining - 1",
+    shortName: "Dining 1",
     category: "Dining",
     core: true,
     nodeId: "LOC_GD1",
     x: 785,
     y: 238,
-    relation: "Located along the Service Road across from Expo Area 6 and beside Expo Area 2."
+    box: { x: 678, y: 204, w: 222, h: 68 },
+    relation: "Located along the Service Road across from Expo Area 6 and above Women Enterprise Pavilion."
   },
   {
     id: "AVGC Food Court",
     name: "AVGC Food Court",
-    shortName: "AVGC Food Court",
+    shortName: "Food Court",
     category: "Dining",
     core: true,
     nodeId: "LOC_AVGC",
     x: 1125,
     y: 625,
+    box: { x: 1075, y: 596, w: 105, h: 57 },
     relation: "Located across the Service Road directly opposite Expo Area 4."
   },
   {
@@ -146,6 +157,7 @@ export const VENUE_LOCATIONS = [
     nodeId: "LOC_BATHUKAMMA",
     x: 525,
     y: 476,
+    box: { x: 503, y: 452, w: 44, h: 48 },
     relation: "Central landmark circle between Hanger Area and Stage Area, below Ministers Lounge."
   },
   {
@@ -157,7 +169,8 @@ export const VENUE_LOCATIONS = [
     nodeId: "LOC_STAGE",
     x: 743,
     y: 474,
-    relation: "Central open plaza stage between Bathukamma and Tribal, across from Expo Area 2 and Expo Area 4."
+    box: { x: 722, y: 454, w: 42, h: 42 },
+    relation: "Central open plaza stage between Bathukamma and Tribal, across from Women Enterprise Pavilion and Expo Area 4."
   },
   {
     id: "Tribal",
@@ -168,28 +181,31 @@ export const VENUE_LOCATIONS = [
     nodeId: "LOC_TRIBAL",
     x: 875,
     y: 474,
+    box: { x: 840, y: 435, w: 70, h: 77 },
     relation: "Located in the open courtyard beside Stage Area and Expo Area 3."
   },
   {
     id: "General Dining – 2",
     name: "General Dining – 2",
-    shortName: "General Dining - 2",
+    shortName: "Dining 2",
     category: "Dining",
     core: false,
     nodeId: "LOC_GD2",
     x: 1125,
     y: 295,
+    box: { x: 1075, y: 245, w: 105, h: 85 },
     relation: "Located across the Service Road directly opposite Expo Area 3."
   },
   {
     id: "Admin Block",
     name: "Admin Block",
-    shortName: "ADMIN BLOCK",
+    shortName: "Admin Block",
     category: "Operations",
     core: false,
     nodeId: "LOC_ADMIN",
     x: 206,
     y: 474,
+    box: { x: 190, y: 315, w: 33, h: 330 },
     relation: "Situated between Installation and Expo Area 1."
   },
   {
@@ -201,6 +217,7 @@ export const VENUE_LOCATIONS = [
     nodeId: "LOC_REG",
     x: 68,
     y: 380,
+    box: { x: 48, y: 310, w: 35, h: 100 },
     relation: "Located outside the Service Road right beside the main Gate."
   },
   {
@@ -212,7 +229,8 @@ export const VENUE_LOCATIONS = [
     nodeId: "LOC_MINISTERS",
     x: 548,
     y: 382,
-    relation: "Located above Bathukamma and opposite Expo Area 2."
+    box: { x: 515, y: 365, w: 77, h: 30 },
+    relation: "Located above Bathukamma and opposite Women Enterprise Pavilion."
   },
   {
     id: "CM Lounge & Holding Area",
@@ -223,38 +241,36 @@ export const VENUE_LOCATIONS = [
     nodeId: "LOC_CM",
     x: 548,
     y: 595,
+    box: { x: 505, y: 568, w: 97, h: 56 },
     relation: "Situated beside Holding Area and Bathukamma, above VVIP Dining."
   },
   {
     id: "VVIP Dining",
     name: "VVIP Dining",
-    shortName: "VVIP dining",
+    shortName: "VVIP Dining",
     category: "Dining",
     core: false,
     nodeId: "LOC_VVIP",
     x: 635,
     y: 690,
+    box: { x: 598, y: 650, w: 77, h: 115 },
     relation: "Located beside Expo Area 4 and Expo Area 5, below CM Lounge."
   }
 ];
 
 export const CORE_DESTINATIONS = VENUE_LOCATIONS.filter((l) => l.core && l.id !== "Gate").map((l) => l.id);
 
-// Street-front landmark coordinates for accurate left/right visibility checks
 const LM = {
   REGISTRATION: { name: "Registration", x: 68, y: 380 },
   INSTALLATION_N: { name: "Installation", x: 138, y: 400 },
-  INSTALLATION_S: { name: "Installation", x: 138, y: 530 },
   SAND_ART: { name: "Sand Art", x: 65, y: 580 },
-  LAB_2: { name: "Lab 2", x: 155, y: 270 },
   LAB_1: { name: "Lab 1", x: 165, y: 700 },
   KANHA: { name: "Kanha", x: 188, y: 206 },
   ADMIN_BLOCK: { name: "Admin Block", x: 206, y: 474 },
   EXPO_1: { name: "Expo Area 1", x: 296, y: 474 },
   EXPO_1_DINING: { name: "Expo 1 Dining", x: 296, y: 720 },
   INDIAN_ARMY: { name: "Indian Army", x: 380, y: 50 },
-  VIP_HOLDING: { name: "VIP Holding Area", x: 356, y: 215 },
-  INAUGURAL: { name: "Inaugural Hanger", x: 390, y: 356 },
+  INAUGURAL: { name: "Inaugural Hall", x: 390, y: 356 },
   HANGER_AREA: { name: "Hanger Area", x: 392, y: 474 },
   TELANGANA: { name: "Telangana Pavilion", x: 392, y: 565 },
   ORGANIZER_OFFICE: { name: "Organizer Office", x: 495, y: 250 },
@@ -268,7 +284,7 @@ const LM = {
   TRIBAL: { name: "Tribal", x: 875, y: 474 },
   EXPO_6: { name: "Expo Area 6", x: 731, y: 108 },
   GD_1: { name: "General Dining – 1", x: 785, y: 238 },
-  EXPO_2: { name: "Expo Area 2", x: 790, y: 348 },
+  EXPO_2: { name: "Women Enterprise Pavilion", x: 790, y: 348 },
   EXPO_3: { name: "Expo Area 3", x: 982, y: 390 },
   GD_2: { name: "General Dining – 2", x: 1125, y: 295 },
   EXPO_4: { name: "Expo Area 4", x: 840, y: 625 },
@@ -276,12 +292,10 @@ const LM = {
   AVGC: { name: "AVGC Food Court", x: 1125, y: 625 }
 };
 
-// Graph nodes: strictly on roads, entry symbols, inside-door spots, and the allowed central courtyard
 const NODES = {
-  // Location anchors
   LOC_GATE: { x: 42, y: 474, kind: "loc", label: "Gate" },
   LOC_EXPO1: { x: 296, y: 474, kind: "loc", label: "Expo Area 1" },
-  LOC_EXPO2: { x: 790, y: 348, kind: "loc", label: "Expo Area 2" },
+  LOC_EXPO2: { x: 790, y: 348, kind: "loc", label: "Women Enterprise Pavilion" },
   LOC_EXPO3: { x: 982, y: 390, kind: "loc", label: "Expo Area 3" },
   LOC_EXPO4: { x: 840, y: 625, kind: "loc", label: "Expo Area 4" },
   LOC_EXPO5: { x: 840, y: 734, kind: "loc", label: "Expo Area 5" },
@@ -300,13 +314,13 @@ const NODES = {
   LOC_STAGE: { x: 743, y: 474, kind: "loc", label: "Stage Area" },
   LOC_TRIBAL: { x: 875, y: 474, kind: "loc", label: "Tribal" },
 
-  // Outer Service Road — West (x = 104)
+  // Service Road — West (x = 104)
   W_NW: { x: 104, y: 190, road: "Service Road" },
   W_REG: { x: 104, y: 380, road: "Service Road" },
   W_GATE: { x: 104, y: 474, road: "Service Road" },
   W_SW: { x: 104, y: 795, road: "Service Road" },
 
-  // Outer Service Road — Top (y = 190)
+  // Service Road — Top (y = 190)
   T_ADMIN: { x: 235, y: 190, road: "Service Road" },
   T_INAUG_1: { x: 390, y: 190, road: "Service Road" },
   T_INAUG_2: { x: 415, y: 190, road: "Service Road" },
@@ -320,7 +334,7 @@ const NODES = {
   T_EXPO3_E: { x: 998, y: 190, road: "Service Road" },
   E_NE: { x: 1064, y: 190, road: "Service Road" },
 
-  // Outer Service Road — East (x = 1064)
+  // Service Road — East (x = 1064)
   E_GD2: { x: 1064, y: 295, road: "Service Road" },
   E_EXPO3_N: { x: 1064, y: 348, road: "Service Road" },
   E_EXPO3_M: { x: 1064, y: 450, road: "Service Road" },
@@ -328,7 +342,7 @@ const NODES = {
   E_AVGC: { x: 1064, y: 625, road: "Service Road" },
   E_SE: { x: 1064, y: 795, road: "Service Road" },
 
-  // Outer Service Road — Bottom (y = 795)
+  // Service Road — Bottom (y = 795)
   B_ADMIN: { x: 235, y: 795, road: "Service Road" },
   B_CENTRAL: { x: 459, y: 795, road: "Service Road" },
   B_EXPO5_1: { x: 750, y: 795, road: "Service Road" },
@@ -343,6 +357,11 @@ const NODES = {
   IW_S: { x: 235, y: 622, road: "Admin – Expo 1 Avenue" },
   IW_ADMIN_BOT: { x: 235, y: 642, road: "Admin – Expo 1 Avenue" },
 
+  // Showcase corridor through Expo 1 vestibule -> Hanger Area
+  SC_EXPO1_W: { x: 263, y: 474, road: "Expo 1 Showcase Corridor" },
+  SC_EXPO1_C: { x: 296, y: 474, road: "Expo 1 Showcase Corridor" },
+  SC_EXPO1_E: { x: 332, y: 474, road: "Hanger Area Corridor" },
+
   // Central Spine Road (x = 450)
   C_TOP_CORR: { x: 456, y: 266, road: "Central Courtyard Walkway" },
   C_TOP: { x: 450, y: 274, road: "Central Spine Road" },
@@ -352,14 +371,11 @@ const NODES = {
   C_474: { x: 450, y: 474, road: "Central Spine Road" },
   C_526: { x: 450, y: 526, road: "Central Spine Road" },
 
-  // Ministers Lounge / Bathukamma / EXPO 2 Road (y = 353)
-  ML_N: { x: 548, y: 353, road: "Expo 2 Road" },
-  ML_625: { x: 625, y: 353, road: "Expo 2 Road" },
-  E2_APPROACH: { x: 670, y: 353, road: "Expo 2 Road" },
-  E2_W_N_OUT: { x: 670, y: 336, road: "Expo 2 Entry" },
-  E2_W_S_OUT: { x: 670, y: 372, road: "Expo 2 Entry" },
+  // Ministers Lounge / Bathukamma / Expo 2 Road (y = 353)
+  ML_N: { x: 548, y: 353, road: "Ministers Lounge Road" },
+  ML_625: { x: 625, y: 353, road: "Ministers Lounge Road" },
 
-  // Bathukamma Loop Road (never crosses Holding Area!)
+  // Bathukamma Loop Road (avoids Bathukamma circle and Holding Area)
   BK_W: { x: 482, y: 474, road: "Bathukamma Loop Road" },
   BK_NW: { x: 482, y: 423, road: "Bathukamma Loop Road" },
   BK_NE: { x: 548, y: 423, road: "Bathukamma Loop Road" },
@@ -374,7 +390,7 @@ const NODES = {
   IS_696: { x: 696, y: 635, road: "CM Lounge Road" },
   E4_NW_CORNER: { x: 696, y: 580, road: "Expo 4 Walkway" },
 
-  // Open Courtyard White-Space Shortcut (ONLY between Expo 2, CM Lounge, Ministers Lounge, Expo 4)
+  // Central Courtyard White-Space Plaza (between Expo 2, CM Lounge, Ministers Lounge, Expo 4)
   WS_625_540: { x: 625, y: 540, road: "Central Courtyard Path" },
   WS_625_474: { x: 625, y: 474, road: "Central Courtyard Path" },
   WS_625_415: { x: 625, y: 415, road: "Central Courtyard Path" },
@@ -382,18 +398,17 @@ const NODES = {
   WS_695_474: { x: 695, y: 474, road: "Central Courtyard Path" },
   WS_732_540: { x: 732, y: 540, road: "Central Courtyard Path" },
   WS_750_580: { x: 750, y: 580, road: "Expo 4 Entry" },
-  WS_732_415: { x: 732, y: 415, road: "Expo 2 Courtyard Entry" },
-  WS_794_415: { x: 794, y: 415, road: "Expo 2 Courtyard Entry" },
+  WS_732_415: { x: 732, y: 415, road: "Women Enterprise Pavilion Entry" },
+  WS_794_415: { x: 794, y: 415, road: "Women Enterprise Pavilion Entry" },
   WS_785_474: { x: 785, y: 474, road: "Central Courtyard Path" },
   WS_840_474: { x: 840, y: 474, road: "Tribal Plaza Path" },
 
   // Exact Entry Symbol Portals
   ENT_EXPO1_WN: { x: 263, y: 319, entryOf: "Expo Area 1", inside: { x: 286, y: 319 } },
   ENT_EXPO1_WS: { x: 263, y: 622, entryOf: "Expo Area 1", inside: { x: 286, y: 622 } },
-  ENT_EXPO2_WN: { x: 678, y: 336, entryOf: "Expo Area 2", inside: { x: 704, y: 336 } },
-  ENT_EXPO2_WS: { x: 678, y: 372, entryOf: "Expo Area 2", inside: { x: 704, y: 372 } },
-  ENT_EXPO2_SW: { x: 732, y: 394, entryOf: "Expo Area 2", inside: { x: 732, y: 368 } },
-  ENT_EXPO2_SM: { x: 794, y: 394, entryOf: "Expo Area 2", inside: { x: 794, y: 368 } },
+  // Circled main entrance for Women Enterprise Pavilion (Expo 2) ONLY!
+  ENT_EXPO2_SW: { x: 732, y: 394, entryOf: "Women Enterprise Pavilion", inside: { x: 732, y: 368 } },
+  ENT_EXPO2_SM: { x: 794, y: 394, entryOf: "Women Enterprise Pavilion", inside: { x: 794, y: 368 } },
   ENT_EXPO3_NW: { x: 958, y: 232, entryOf: "Expo Area 3", inside: { x: 958, y: 262 } },
   ENT_EXPO3_NE: { x: 998, y: 232, entryOf: "Expo Area 3", inside: { x: 998, y: 262 } },
   ENT_EXPO3_EN: { x: 1030, y: 348, entryOf: "Expo Area 3", inside: { x: 1004, y: 348 } },
@@ -420,7 +435,6 @@ const NODES = {
   ENT_ADMIN_S: { x: 206, y: 642, entryOf: "Admin Block", inside: { x: 206, y: 618 } }
 };
 
-// Undirected graph edges with street-front landmarks.
 const EDGES = [
   // Gate & Registration
   { a: "LOC_GATE", b: "W_GATE", road: "Gate Entrance Road", lms: [LM.REGISTRATION, LM.SAND_ART] },
@@ -470,6 +484,13 @@ const EDGES = [
   { a: "IW_S", b: "IW_ADMIN_BOT", road: "Admin – Expo 1 Avenue", lms: [LM.ADMIN_BLOCK, LM.EXPO_1_DINING] },
   { a: "IW_ADMIN_BOT", b: "B_ADMIN", road: "Admin – Expo 1 Avenue", lms: [LM.EXPO_1_DINING] },
 
+  // Showcase inside spine (ONLY enabled in Showcase Stage 1: Gate/Registration/Admin -> Hanger Area)
+  { a: "IW_MID", b: "SC_EXPO1_W", road: "Expo 1 Showcase Corridor", lms: [LM.EXPO_1], showcaseOnly: true },
+  { a: "SC_EXPO1_W", b: "SC_EXPO1_C", road: "Expo 1 Showcase Corridor", lms: [LM.EXPO_1], showcaseOnly: true },
+  { a: "SC_EXPO1_C", b: "SC_EXPO1_E", road: "Hanger Area Corridor", lms: [LM.INAUGURAL, LM.TELANGANA], showcaseOnly: true },
+  { a: "SC_EXPO1_E", b: "HANGER_HUB", road: "Hanger Area Corridor", lms: [LM.INAUGURAL, LM.TELANGANA], showcaseOnly: true, via: [{ x: 348, y: 474 }] },
+  { a: "LOC_ADMIN", b: "IW_MID", road: "Admin Showcase Exit", lms: [LM.EXPO_1], showcaseOnly: true, via: [{ x: 223, y: 474 }] },
+
   // Central Spine Road
   { a: "T_CENTRAL", b: "C_TOP_CORR", road: "Central Courtyard Walkway", lms: [LM.ORGANIZER_OFFICE, LM.INAUGURAL] },
   { a: "C_TOP_CORR", b: "C_TOP", road: "Central Courtyard Walkway", lms: [LM.ORGANIZER_OFFICE, LM.INAUGURAL] },
@@ -479,19 +500,17 @@ const EDGES = [
   { a: "C_422", b: "C_474", road: "Central Spine Road", lms: [LM.HANGER_AREA, LM.BATHUKAMMA] },
   { a: "C_474", b: "C_526", road: "Central Spine Road", lms: [LM.TELANGANA, LM.HOLDING_AREA] },
 
-  // Ministers Lounge & Expo 2 Road (y = 353)
-  { a: "C_353", b: "ML_N", road: "Expo 2 Road", lms: [LM.MINISTERS] },
-  { a: "ML_N", b: "ML_625", road: "Expo 2 Road", lms: [LM.MINISTERS] },
-  { a: "ML_625", b: "E2_APPROACH", road: "Expo 2 Road", lms: [LM.EXPO_2] },
-  { a: "E2_APPROACH", b: "E2_W_N_OUT", road: "Expo 2 Entry", lms: [LM.EXPO_2] },
-  { a: "E2_APPROACH", b: "E2_W_S_OUT", road: "Expo 2 Entry", lms: [LM.EXPO_2] },
+  // Ministers Lounge Road (y = 353)
+  { a: "C_353", b: "ML_N", road: "Ministers Lounge Road", lms: [LM.MINISTERS] },
+  { a: "ML_N", b: "ML_625", road: "Ministers Lounge Road", lms: [LM.MINISTERS] },
   { a: "ML_N", b: "LOC_MINISTERS", road: "Ministers Lounge Entry", lms: [LM.MINISTERS], portalLink: true },
 
-  // Bathukamma Loop Road (no Holding Area overlap!)
+  // Bathukamma Loop Road (never overlaps Bathukamma circle or Holding Area)
   { a: "C_474", b: "BK_W", road: "Bathukamma Loop Road", lms: [LM.BATHUKAMMA] },
   { a: "BK_W", b: "BK_NW", road: "Bathukamma Loop Road", lms: [LM.BATHUKAMMA] },
   { a: "BK_NW", b: "BK_NE", road: "Bathukamma Loop Road", lms: [LM.MINISTERS, LM.BATHUKAMMA] },
   { a: "BK_NE", b: "ML_N", road: "Bathukamma Loop Road", lms: [LM.MINISTERS] },
+  { a: "BK_NE", b: "WS_625_415", road: "Central Courtyard Path", lms: [LM.MINISTERS, LM.BATHUKAMMA] },
   { a: "BK_W", b: "BK_SW", road: "Bathukamma Loop Road", lms: [LM.BATHUKAMMA] },
   { a: "BK_SW", b: "BK_SE", road: "Bathukamma Loop Road", lms: [LM.CM_LOUNGE, LM.BATHUKAMMA] },
   { a: "BK_SE", b: "LOC_CM", road: "CM Lounge Entry", lms: [LM.CM_LOUNGE], portalLink: true },
@@ -506,55 +525,49 @@ const EDGES = [
   { a: "IS_696", b: "E4_NW_CORNER", road: "Expo 4 Walkway", lms: [LM.EXPO_4] },
   { a: "E4_NW_CORNER", b: "WS_750_580", road: "Expo 4 Entry", lms: [LM.EXPO_4] },
 
-  // Open Courtyard White-Space Shortcuts (ONLY between Expo 2, CM Lounge, Ministers Lounge, Expo 4)
+  // Open Courtyard White-Space Plaza
   { a: "IS_625", b: "WS_625_540", road: "Central Courtyard Path", lms: [LM.CM_LOUNGE, LM.STAGE_AREA] },
   { a: "WS_625_540", b: "WS_625_474", road: "Central Courtyard Path", lms: [LM.BATHUKAMMA, LM.STAGE_AREA] },
   { a: "WS_625_474", b: "WS_625_415", road: "Central Courtyard Path", lms: [LM.MINISTERS, LM.STAGE_AREA] },
   { a: "WS_625_415", b: "ML_625", road: "Central Courtyard Path", lms: [LM.MINISTERS] },
 
-  // Bathukamma & Courtyard Plaza connections
   { a: "BK_W", b: "LOC_BATHUKAMMA", road: "Bathukamma Plaza", lms: [LM.BATHUKAMMA], portalLink: true },
   { a: "LOC_BATHUKAMMA", b: "WS_558_474", road: "Bathukamma Plaza", lms: [LM.BATHUKAMMA], portalLink: true },
   { a: "WS_558_474", b: "WS_625_474", road: "Central Courtyard Path", lms: [LM.BATHUKAMMA, LM.STAGE_AREA] },
 
-  // Stage Area, Tribal, Expo 2 & Expo 4 courtyard links
   { a: "WS_625_474", b: "WS_695_474", road: "Central Courtyard Path", lms: [LM.STAGE_AREA] },
   { a: "WS_625_540", b: "WS_732_540", road: "Central Courtyard Path", lms: [LM.STAGE_AREA, LM.EXPO_4] },
   { a: "WS_732_540", b: "WS_750_580", road: "Expo 4 Entry", lms: [LM.EXPO_4] },
   { a: "WS_732_540", b: "WS_695_474", road: "Central Courtyard Path", lms: [LM.STAGE_AREA] },
   { a: "WS_695_474", b: "WS_732_415", road: "Central Courtyard Path", lms: [LM.STAGE_AREA, LM.EXPO_2] },
   { a: "WS_625_415", b: "WS_732_415", road: "Central Courtyard Path", lms: [LM.EXPO_2] },
-  { a: "WS_732_415", b: "WS_794_415", road: "Expo 2 Courtyard Entry", lms: [LM.EXPO_2] },
+  { a: "WS_732_415", b: "WS_794_415", road: "Women Enterprise Pavilion Entry", lms: [LM.EXPO_2] },
   { a: "WS_695_474", b: "LOC_STAGE", road: "Stage Area", lms: [LM.STAGE_AREA], portalLink: true },
   { a: "LOC_STAGE", b: "WS_785_474", road: "Stage Area", lms: [LM.STAGE_AREA], portalLink: true },
   { a: "WS_732_540", b: "WS_785_474", road: "Central Courtyard Path", lms: [LM.STAGE_AREA, LM.TRIBAL] },
   { a: "WS_785_474", b: "WS_840_474", road: "Tribal Plaza Path", lms: [LM.STAGE_AREA, LM.TRIBAL] },
   { a: "WS_840_474", b: "LOC_TRIBAL", road: "Tribal Entry", lms: [LM.TRIBAL], portalLink: true },
 
-  // Entry Symbol Connections (road -> entry symbol -> hall)
+  // Entry Symbol Connections
   // Expo 1
   { a: "IW_N", b: "ENT_EXPO1_WN", road: "Expo 1 Main Entry", lms: [LM.EXPO_1] },
   { a: "ENT_EXPO1_WN", b: "LOC_EXPO1", road: "Inside Expo Area 1", lms: [LM.EXPO_1], portalLink: true },
   { a: "IW_S", b: "ENT_EXPO1_WS", road: "Expo 1 Side Entry", lms: [LM.EXPO_1] },
   { a: "ENT_EXPO1_WS", b: "LOC_EXPO1", road: "Inside Expo Area 1", lms: [LM.EXPO_1], portalLink: true },
 
-  // Admin Block (Top and Bottom starts, NOT via the Expo 1 tunnel)
+  // Admin Block
   { a: "IW_ADMIN_TOP", b: "ENT_ADMIN_N", road: "Admin Block Main Entry", lms: [LM.ADMIN_BLOCK] },
   { a: "ENT_ADMIN_N", b: "LOC_ADMIN", road: "Inside Admin Block", lms: [LM.ADMIN_BLOCK], portalLink: true },
   { a: "IW_ADMIN_BOT", b: "ENT_ADMIN_S", road: "Admin Block Side Entry", lms: [LM.ADMIN_BLOCK] },
   { a: "ENT_ADMIN_S", b: "LOC_ADMIN", road: "Inside Admin Block", lms: [LM.ADMIN_BLOCK], portalLink: true },
 
-  // Expo 2 (Approach Road entries + Courtyard Entry/Exit symbols)
-  { a: "E2_W_N_OUT", b: "ENT_EXPO2_WN", road: "Expo 2 Entry", lms: [LM.EXPO_2] },
-  { a: "ENT_EXPO2_WN", b: "LOC_EXPO2", road: "Inside Expo Area 2", lms: [LM.EXPO_2], portalLink: true },
-  { a: "E2_W_S_OUT", b: "ENT_EXPO2_WS", road: "Expo 2 Entry", lms: [LM.EXPO_2] },
-  { a: "ENT_EXPO2_WS", b: "LOC_EXPO2", road: "Inside Expo Area 2", lms: [LM.EXPO_2], portalLink: true },
-  { a: "WS_732_415", b: "ENT_EXPO2_SW", road: "Expo 2 Courtyard Entry", lms: [LM.EXPO_2] },
-  { a: "ENT_EXPO2_SW", b: "LOC_EXPO2", road: "Inside Expo Area 2", lms: [LM.EXPO_2], portalLink: true },
-  { a: "WS_794_415", b: "ENT_EXPO2_SM", road: "Expo 2 Courtyard Entry", lms: [LM.EXPO_2] },
-  { a: "ENT_EXPO2_SM", b: "LOC_EXPO2", road: "Inside Expo Area 2", lms: [LM.EXPO_2], portalLink: true },
+  // Women Enterprise Pavilion (Expo 2) — Circled Main Entrance ONLY!
+  { a: "WS_732_415", b: "ENT_EXPO2_SW", road: "Women Enterprise Main Entry", lms: [LM.EXPO_2] },
+  { a: "ENT_EXPO2_SW", b: "LOC_EXPO2", road: "Inside Women Enterprise Pavilion", lms: [LM.EXPO_2], portalLink: true },
+  { a: "WS_794_415", b: "ENT_EXPO2_SM", road: "Women Enterprise Courtyard Entry", lms: [LM.EXPO_2] },
+  { a: "ENT_EXPO2_SM", b: "LOC_EXPO2", road: "Inside Women Enterprise Pavilion", lms: [LM.EXPO_2], portalLink: true },
 
-  // Expo 3 (Top Service Road bridges + Service Road 3 terminals)
+  // Expo 3
   { a: "T_EXPO3_W", b: "ENT_EXPO3_NW", road: "Expo 3 Bridge Entry", lms: [LM.EXPO_3] },
   { a: "ENT_EXPO3_NW", b: "LOC_EXPO3", road: "Inside Expo Area 3", lms: [LM.EXPO_3], portalLink: true },
   { a: "T_EXPO3_E", b: "ENT_EXPO3_NE", road: "Expo 3 Bridge Entry", lms: [LM.EXPO_3] },
@@ -570,7 +583,7 @@ const EDGES = [
   { a: "WS_750_580", b: "ENT_EXPO4_N1", road: "Expo 4 Entry", lms: [LM.EXPO_4] },
   { a: "ENT_EXPO4_N1", b: "LOC_EXPO4", road: "Inside Expo Area 4", lms: [LM.EXPO_4], portalLink: true },
 
-  // Expo 5 (4 entries along Service Road)
+  // Expo 5
   { a: "B_EXPO5_1", b: "ENT_EXPO5_S1", road: "Expo 5 Entry", lms: [LM.EXPO_5] },
   { a: "ENT_EXPO5_S1", b: "LOC_EXPO5", road: "Inside Expo Area 5", lms: [LM.EXPO_5], portalLink: true },
   { a: "B_EXPO5_2", b: "ENT_EXPO5_S2", road: "Expo 5 Entry", lms: [LM.EXPO_5] },
@@ -580,7 +593,7 @@ const EDGES = [
   { a: "B_EXPO5_4", b: "ENT_EXPO5_S4", road: "Expo 5 Entry", lms: [LM.EXPO_5] },
   { a: "ENT_EXPO5_S4", b: "LOC_EXPO5", road: "Inside Expo Area 5", lms: [LM.EXPO_5], portalLink: true },
 
-  // Expo 6 (Three bridges from Service Road)
+  // Expo 6
   { a: "T_EXPO6_W", b: "ENT_EXPO6_W", road: "Expo 6 Bridge", lms: [LM.EXPO_6] },
   { a: "ENT_EXPO6_W", b: "LOC_EXPO6", road: "Inside Expo Area 6", lms: [LM.EXPO_6], portalLink: true },
   { a: "T_EXPO6_M", b: "ENT_EXPO6_M", road: "Expo 6 Central Bridge", lms: [LM.EXPO_6] },
@@ -598,12 +611,12 @@ const EDGES = [
   { a: "C_422", b: "ENT_INAUG_ES", road: "Inaugural Hall Side Entry", lms: [LM.INAUGURAL] },
   { a: "ENT_INAUG_ES", b: "LOC_INAUGURAL", road: "Inside Inaugural Hall", lms: [LM.INAUGURAL], portalLink: true },
 
-  // Telangana Pavilion (via Hanger Area Entry/Exit)
+  // Telangana Pavilion
   { a: "C_474", b: "ENT_HANGER_E", road: "Hanger Area Entry", lms: [LM.HANGER_AREA, LM.TELANGANA] },
   { a: "ENT_HANGER_E", b: "HANGER_HUB", road: "Hanger Area", lms: [LM.HANGER_AREA, LM.TELANGANA] },
   { a: "HANGER_HUB", b: "LOC_TELANGANA", road: "Inside Telangana Pavilion", lms: [LM.TELANGANA], portalLink: true },
 
-  // General Dining - 1, General Dining - 2, AVGC Food Court, VVIP Dining
+  // Dining & VVIP
   { a: "T_GD1_W", b: "ENT_GD1_W", road: "General Dining – 1 Entry", lms: [LM.GD_1] },
   { a: "ENT_GD1_W", b: "LOC_GD1", road: "Inside General Dining – 1", lms: [LM.GD_1], portalLink: true },
   { a: "T_GD1_E", b: "ENT_GD1_E", road: "General Dining – 1 Entry", lms: [LM.GD_1] },
@@ -614,7 +627,6 @@ const EDGES = [
   { a: "ENT_VVIP_N", b: "LOC_VVIP", road: "Inside VVIP Dining", lms: [LM.VVIP_DINING], portalLink: true },
 
   // Inter-building Tunnels
-  // 1. Admin Block <-> Expo 1: ONLY when Admin Block and Expo 1 are source & destination
   {
     a: "LOC_ADMIN",
     b: "LOC_EXPO1",
@@ -622,7 +634,6 @@ const EDGES = [
     tunnelPair: ["Admin Block", "Expo Area 1"],
     via: [{ x: 223, y: 474 }, { x: 263, y: 474 }]
   },
-  // 2. Expo 1 <-> Hanger Area: usable whenever Expo Area 1 is source or destination (e.g. Expo 1 -> Expo 2 / Telangana Pavilion)
   {
     a: "LOC_EXPO1",
     b: "HANGER_HUB",
@@ -636,23 +647,20 @@ const EDGES = [
     road: "Hanger Area Exit",
     expo1Tunnel: true
   },
-  // 3. General Dining - 1 <-> Expo 2
   {
     a: "LOC_GD1",
     b: "LOC_EXPO2",
-    road: "General Dining 1 – Expo 2 Tunnel",
-    tunnelPair: ["General Dining – 1", "Expo Area 2"],
+    road: "General Dining 1 – Women Enterprise Tunnel",
+    tunnelPair: ["General Dining – 1", "Women Enterprise Pavilion"],
     via: [{ x: 746, y: 272 }, { x: 746, y: 300 }]
   },
-  // 4. Expo 2 <-> Expo 3
   {
     a: "LOC_EXPO2",
     b: "LOC_EXPO3",
-    road: "Expo 2 – Expo 3 Tunnel",
-    tunnelPair: ["Expo Area 2", "Expo Area 3"],
+    road: "Women Enterprise – Expo 3 Tunnel",
+    tunnelPair: ["Women Enterprise Pavilion", "Expo Area 3"],
     via: [{ x: 917, y: 348 }, { x: 938, y: 348 }]
   },
-  // 5. Expo 3 <-> Expo 4
   {
     a: "LOC_EXPO3",
     b: "LOC_EXPO4",
@@ -660,7 +668,6 @@ const EDGES = [
     tunnelPair: ["Expo Area 3", "Expo Area 4"],
     via: [{ x: 964, y: 555 }, { x: 964, y: 596 }]
   },
-  // 6. Expo 4 <-> Expo 5
   {
     a: "LOC_EXPO4",
     b: "LOC_EXPO5",
@@ -670,7 +677,7 @@ const EDGES = [
   }
 ];
 
-function buildAdjacency(sourceName, destName) {
+function buildAdjacency(sourceName, destName, allowShowcase = false) {
   const adj = {};
   for (const id of Object.keys(NODES)) adj[id] = [];
 
@@ -683,9 +690,11 @@ function buildAdjacency(sourceName, destName) {
       if (!allowed) continue;
     }
     if (edge.expo1Tunnel) {
-      const allowed = sourceName === "Expo Area 1" || destName === "Expo Area 1";
+      const allowed =
+        allowShowcase || sourceName === "Expo Area 1" || destName === "Expo Area 1";
       if (!allowed) continue;
     }
+    if (edge.showcaseOnly && !allowShowcase) continue;
 
     const dist = svgDistMeters(NODES[edge.a], NODES[edge.b]);
     const cost = edge.tunnelPair ? 2 : edge.portalLink ? 0.5 : dist;
@@ -698,6 +707,7 @@ function buildAdjacency(sourceName, destName) {
       road: edge.road,
       lms: edge.lms || [],
       isTunnel: Boolean(edge.tunnelPair),
+      isShowcase: Boolean(edge.showcaseOnly || edge.expo1Tunnel),
       portalLink: Boolean(edge.portalLink),
       via: viaFwd
     });
@@ -708,6 +718,7 @@ function buildAdjacency(sourceName, destName) {
       road: edge.road,
       lms: edge.lms || [],
       isTunnel: Boolean(edge.tunnelPair),
+      isShowcase: Boolean(edge.showcaseOnly || edge.expo1Tunnel),
       portalLink: Boolean(edge.portalLink),
       via: viaRev
     });
@@ -715,40 +726,7 @@ function buildAdjacency(sourceName, destName) {
   return adj;
 }
 
-export function findOptimalRoute(sourceName, destName) {
-  const srcLoc = VENUE_LOCATIONS.find((l) => l.id === sourceName);
-  const dstLoc = VENUE_LOCATIONS.find((l) => l.id === destName);
-  if (!srcLoc || !dstLoc) return null;
-
-  if (sourceName === destName) {
-    return {
-      source: srcLoc,
-      destination: dstLoc,
-      points: [{ x: srcLoc.x, y: srcLoc.y }],
-      pathD: `M ${srcLoc.x} ${srcLoc.y}`,
-      totalMeters: 0,
-      walkMinutes: 0,
-      steps: [
-        {
-          index: 0,
-          turn: "arrive",
-          distanceMeters: 0,
-          road: dstLoc.name,
-          instruction: `You are already at ${dstLoc.name}.`,
-          landmarkNote: dstLoc.relation,
-          fromPt: { x: srcLoc.x, y: srcLoc.y },
-          toPt: { x: srcLoc.x, y: srcLoc.y },
-          points: [{ x: srcLoc.x, y: srcLoc.y }],
-          segmentD: `M ${srcLoc.x} ${srcLoc.y}`
-        }
-      ]
-    };
-  }
-
-  const startId = srcLoc.nodeId;
-  const goalId = dstLoc.nodeId;
-  const adj = buildAdjacency(sourceName, destName);
-
+function runShortestPath(startId, goalId, adj) {
   const open = new Set([startId]);
   const cameFrom = {};
   const cameEdge = {};
@@ -774,13 +752,12 @@ export function findOptimalRoute(sourceName, destName) {
         current = cameFrom[current];
         nodeIds.unshift(current);
       }
-      return buildRouteOutput(srcLoc, dstLoc, nodeIds, edgesUsed);
+      return { nodeIds, edgesUsed };
     }
 
     open.delete(current);
     for (const edge of adj[current]) {
       if (edge.to !== goalId && NODES[edge.to].kind === "loc") continue;
-
       const tentativeG = (gScore[current] ?? Infinity) + edge.cost;
       if (tentativeG < (gScore[edge.to] ?? Infinity)) {
         cameFrom[edge.to] = current;
@@ -791,8 +768,88 @@ export function findOptimalRoute(sourceName, destName) {
       }
     }
   }
-
   return null;
+}
+
+const SHOWCASE_STARTS = new Set(["Gate", "Registration", "Admin Block"]);
+const SHOWCASE_SKIP_DESTS = new Set(["Gate", "Registration", "Admin Block", "Expo Area 1"]);
+
+export function findOptimalRoute(sourceName, destName, routeMode = "showcase") {
+  const srcLoc = VENUE_LOCATIONS.find((l) => l.id === sourceName);
+  const dstLoc = VENUE_LOCATIONS.find((l) => l.id === destName);
+  if (!srcLoc || !dstLoc) return null;
+
+  if (sourceName === destName) {
+    return {
+      source: srcLoc,
+      destination: dstLoc,
+      points: [{ x: srcLoc.x, y: srcLoc.y }],
+      pathD: `M ${srcLoc.x} ${srcLoc.y}`,
+      totalMeters: 0,
+      walkMinutes: 0,
+      isShowcaseRoute: false,
+      steps: [
+        {
+          index: 0,
+          turn: "arrive",
+          distanceMeters: 0,
+          road: dstLoc.name,
+          instruction: `You are already at ${dstLoc.name}.`,
+          landmarkNote: dstLoc.relation,
+          fromPt: { x: srcLoc.x, y: srcLoc.y },
+          toPt: { x: srcLoc.x, y: srcLoc.y },
+          points: [{ x: srcLoc.x, y: srcLoc.y }],
+          segmentD: `M ${srcLoc.x} ${srcLoc.y}`
+        }
+      ]
+    };
+  }
+
+  const startId = srcLoc.nodeId;
+  const goalId = dstLoc.nodeId;
+
+  // Showcase mode from Gate/Registration/Admin Block walks inside via Expo 1 -> Hanger Area (Inaugural/Telangana)
+  const useShowcase =
+    routeMode === "showcase" &&
+    SHOWCASE_STARTS.has(sourceName) &&
+    !SHOWCASE_SKIP_DESTS.has(destName);
+
+  if (useShowcase) {
+    const adjStage1 = buildAdjacency(sourceName, "Hanger Area", true);
+
+    // For Telangana Pavilion, walk through Hanger Area directly into Telangana Pavilion
+    if (destName === "Telangana Pavilion") {
+      const stage1 = runShortestPath(startId, "HANGER_HUB", adjStage1);
+      if (stage1) {
+        const nodeIds = [...stage1.nodeIds, "LOC_TELANGANA"];
+        const edgesUsed = [
+          ...stage1.edgesUsed,
+          {
+            road: "Inside Telangana Pavilion",
+            lms: [LM.TELANGANA],
+            portalLink: true,
+            isShowcase: true
+          }
+        ];
+        return buildRouteOutput(srcLoc, dstLoc, nodeIds, edgesUsed, true);
+      }
+    }
+
+    // Exit Hanger Area forward onto Central Spine Road (C_474) without backtracking
+    const stage1 = runShortestPath(startId, "C_474", adjStage1);
+    const adjStage2 = buildAdjacency("Hanger Area", destName, false);
+    const stage2 = stage1 ? runShortestPath("C_474", goalId, adjStage2) : null;
+    if (stage1 && stage2) {
+      const nodeIds = [...stage1.nodeIds, ...stage2.nodeIds.slice(1)];
+      const edgesUsed = [...stage1.edgesUsed, ...stage2.edgesUsed];
+      return buildRouteOutput(srcLoc, dstLoc, nodeIds, edgesUsed, true);
+    }
+  }
+
+  const adj = buildAdjacency(sourceName, destName, false);
+  const res = runShortestPath(startId, goalId, adj);
+  if (!res) return null;
+  return buildRouteOutput(srcLoc, dstLoc, res.nodeIds, res.edgesUsed, false);
 }
 
 function getTurnType(prevVec, curVec) {
@@ -806,7 +863,6 @@ function getTurnType(prevVec, curVec) {
   return cross < 0 ? "left" : "right";
 }
 
-// Return at most 1-2 clearest visible landmarks along the street segment
 function pickKeyLandmarks(leg, excludeNames) {
   const seen = new Set();
   const candidates = [];
@@ -826,16 +882,14 @@ function pickKeyLandmarks(leg, excludeNames) {
   return candidates.slice(0, 2).map((c) => c.label);
 }
 
-function buildRouteOutput(srcLoc, dstLoc, nodeIds, edgesUsed) {
+function buildRouteOutput(srcLoc, dstLoc, nodeIds, edgesUsed, isShowcaseRoute) {
   const trimmedNodes = [...nodeIds];
   const trimmedEdges = [...edgesUsed];
 
   const resolvedCoords = trimmedNodes.map((id) => ({ x: NODES[id].x, y: NODES[id].y }));
   if (trimmedEdges.length > 0 && trimmedEdges[0].portalLink) {
     const portal = NODES[trimmedNodes[1]];
-    if (portal?.inside) {
-      resolvedCoords[0] = { x: portal.inside.x, y: portal.inside.y };
-    }
+    if (portal?.inside) resolvedCoords[0] = { x: portal.inside.x, y: portal.inside.y };
   }
   const lastIdx = trimmedEdges.length - 1;
   if (lastIdx >= 0 && trimmedEdges[lastIdx].portalLink) {
@@ -862,6 +916,10 @@ function buildRouteOutput(srcLoc, dstLoc, nodeIds, edgesUsed) {
       const lenC = Math.hypot(dx, dy);
       const dot = (prev.dx * dx + prev.dy * dy) / ((lenP * lenC) || 1);
       const sameRoad = prev.road === edge.road;
+      const isShowcaseMerge =
+        (prev.road.includes("Showcase") || prev.road.includes("Hanger Area")) &&
+        (edge.road.includes("Showcase") || edge.road.includes("Hanger Area")) &&
+        dot > 0.92;
       const isEntryMerge =
         (edge.road.startsWith("Inside ") &&
           (prev.road.includes("Entry") ||
@@ -876,7 +934,7 @@ function buildRouteOutput(srcLoc, dstLoc, nodeIds, edgesUsed) {
         (prev.road.includes("Central Courtyard") &&
           (edge.road.includes("Central Courtyard") || edge.road.includes("Central Spine")));
 
-      if ((dot > 0.96 && sameRoad) || isEntryMerge) {
+      if ((dot > 0.96 && sameRoad) || isEntryMerge || isShowcaseMerge) {
         prev.b = b;
         prev.dx = b.x - prev.a.x;
         prev.dy = b.y - prev.a.y;
@@ -886,7 +944,7 @@ function buildRouteOutput(srcLoc, dstLoc, nodeIds, edgesUsed) {
         if (
           edge.road.includes("Entry") ||
           edge.road.includes("Bridge") ||
-          edge.road.includes("Corridor")
+          edge.road.includes("Hanger Area")
         ) {
           prev.road = edge.road;
         }
@@ -907,7 +965,6 @@ function buildRouteOutput(srcLoc, dstLoc, nodeIds, edgesUsed) {
     });
   }
 
-  // Merge tiny < 22m jogs into the next leg
   const legs = [];
   for (let i = 0; i < rawLegs.length; i++) {
     const leg = rawLegs[i];
@@ -967,6 +1024,15 @@ function buildRouteOutput(srcLoc, dstLoc, nodeIds, edgesUsed) {
     if (leg.isTunnel) {
       instruction = `Walk about ${roundedM} metres straight through the connecting tunnel into ${dstLoc.name}.`;
       landmarkNote = dstLoc.relation;
+    } else if (leg.road.includes("Hanger Area") && !isLast) {
+      const prefix =
+        turn === "left"
+          ? "Turn left and walk"
+          : turn === "right"
+          ? "Turn right and walk"
+          : "Walk straight ahead";
+      instruction = `${prefix} about ${roundedM} metres through Hanger Area — Inaugural Hall is on your left and Telangana Pavilion is on your right.`;
+      landmarkNote = "You can also explore Expo Area 1 right behind you.";
     } else if (isFirst && isLast) {
       instruction = `Walk about ${roundedM} metres straight ahead${lmClause} to reach ${dstLoc.name}.`;
       landmarkNote = dstLoc.relation;
@@ -1031,6 +1097,7 @@ function buildRouteOutput(srcLoc, dstLoc, nodeIds, edgesUsed) {
     pathD,
     totalMeters: roundedTotal,
     walkMinutes,
+    isShowcaseRoute,
     steps
   };
 }

@@ -59,6 +59,18 @@ export function getExpo2BoothCoords(boothNum) {
   return BOOTH_COORDS[boothNum] || null;
 }
 
+export const EXPO2_STALL_BOXES = Object.entries(BOOTH_COORDS)
+  .map(([booth, info]) => ({
+    booth,
+    cx: info.cx,
+    cy: info.cy,
+    x: info.cx - 18.9,
+    y: info.cy - 18.9,
+    w: 37.8,
+    h: 37.8
+  }))
+  .sort((a, b) => Number(a.booth) - Number(b.booth));
+
 // Build aisle network dynamically for Expo 2
 const AISLE_TOP_Y = 228.90;
 const AISLE_MID_Y = 361.18;

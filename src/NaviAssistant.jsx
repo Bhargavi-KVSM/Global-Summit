@@ -92,12 +92,15 @@ export default function NaviAssistant({
     pushMsg({ role: "user", text: q });
     setInput("");
 
-    // 1. Check if answering pending facility question with a location name
-    const matchedLoc = VENUE_LOCATIONS.find(
-      (l) =>
-        low.includes(l.id.toLowerCase()) ||
-        low.includes(l.shortName.toLowerCase())
-    );
+    // 1. Check if answering pending facility question with a location name (including Expo 2 aliases)
+    const matchedLoc =
+      /\b(expo\s*2|expo\s*area\s*2|women\s*enterprise)\b/.test(low)
+        ? VENUE_LOCATIONS.find((l) => l.id === "Women Enterprise Pavilion")
+        : VENUE_LOCATIONS.find(
+            (l) =>
+              low.includes(l.id.toLowerCase()) ||
+              low.includes(l.shortName.toLowerCase())
+          );
     if (pendingFacility && matchedLoc) {
       const answer = getFacilityGuidance(matchedLoc.id, pendingFacility);
       const fac = pendingFacility;
@@ -145,10 +148,10 @@ export default function NaviAssistant({
       if (ex) {
         pushMsg({
           role: "bot",
-          text: `Booth ${ex.booth} (provisional) hosts ${ex.company} (${ex.sector} · ${ex.group}) inside Expo Area 2 — Telangana Women Enterprises Pavilion.`,
+          text: `Booth ${ex.booth} (provisional) hosts ${ex.company} (${ex.sector} · ${ex.group}) inside Women Enterprise Pavilion (Expo 2).`,
           actions: [
-            { label: `Find Booth ${ex.booth} in Expo 2`, type: "booth", booth: ex.booth },
-            { label: `Route Gate → Expo Area 2`, type: "campus", src: "Gate", dest: "Expo Area 2" }
+            { label: `Open Booth ${ex.booth} in Expo 2`, type: "booth", booth: ex.booth },
+            { label: `Route Gate → Women Enterprise Pavilion`, type: "campus", src: "Gate", dest: "Women Enterprise Pavilion" }
           ]
         });
         return;
@@ -173,10 +176,10 @@ export default function NaviAssistant({
           : "";
       pushMsg({
         role: "bot",
-        text: `${top.company} (${top.sector} · ${top.group}) is placed at Booth ${top.booth} (provisional) inside Expo Area 2.${extraNote}`,
+        text: `${top.company} (${top.sector} · ${top.group}) is placed at Booth ${top.booth} (provisional) inside Women Enterprise Pavilion (Expo 2).${extraNote}`,
         actions: [
-          { label: `Find Booth ${top.booth} in Expo 2`, type: "booth", booth: top.booth },
-          { label: `Route Gate → Expo Area 2`, type: "campus", src: "Gate", dest: "Expo Area 2" }
+          { label: `Open Booth ${top.booth} in Expo 2`, type: "booth", booth: top.booth },
+          { label: `Route Gate → Women Enterprise Pavilion`, type: "campus", src: "Gate", dest: "Women Enterprise Pavilion" }
         ]
       });
       return;
@@ -218,8 +221,8 @@ export default function NaviAssistant({
         text: `${matchedLoc.name}: ${matchedLoc.relation}`,
         actions: [
           { label: `Navigate Gate → ${matchedLoc.name}`, type: "campus", src: "Gate", dest: matchedLoc.id },
-          ...(matchedLoc.id === "Expo Area 2"
-            ? [{ label: `Explore Expo 2 Booths`, type: "booth", booth: "28" }]
+          ...(matchedLoc.id === "Women Enterprise Pavilion"
+            ? [{ label: `Explore Expo 2 Stalls`, type: "booth", booth: "28" }]
             : [])
         ]
       });
@@ -243,7 +246,7 @@ export default function NaviAssistant({
     pushMsg({
       role: "bot",
       text: "I can locate the nearest Toilet, Water Dispenser, or Smoking Area from your current zone, or guide you to any hall, session, or Expo 2 booth (e.g., try \"NavAIgator\", \"Booth 28\", \"Expo Area 3\", or tap a quick option above).",
-      actions: [{ label: "Open Venue Map", type: "campus", src: "Gate", dest: "Expo Area 2" }]
+      actions: [{ label: "Open Venue Map", type: "campus", src: "Gate", dest: "Women Enterprise Pavilion" }]
     });
   };
 

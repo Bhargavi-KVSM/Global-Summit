@@ -21,18 +21,18 @@ const RAW_EXPO2_EXHIBITORS = [
   ["06", "Auwell Global LLP", "Wellness & Exports"],
   ["07", "Pleasing Delicacies", "Food & Culinary"],
   ["08", "Indy Sutra", "Design & Apparel"],
-  ["09", "Sothernfoods", "Food & Beverages"],
+  ["09", "Southern Foods", "Food & Beverages"],
   ["10", "Flourish Foods", "Food & Nutrition"],
   ["11", "Vyka Decor", "Home & Decor"],
   ["12", "Karmin Organic Chilli Powder", "Agri & Spices"],
-  ["13", "Baster Foods", "Food & Culinary"],
+  ["13", "Bastar Foods", "Food & Culinary"],
   ["14", "Samrudhi Eco Hub Pvt Ltd", "Sustainability & Eco"],
   ["15", "Tanorish Wellness", "Health & Wellness"],
   ["16", "Koundinyasa Kitchen Pvt Ltd", "Food & Culinary"],
   ["17", "Sathyu", "Lifestyle & Wellness"],
   ["18", "ECOSTP Technologies (P) Ltd", "CleanTech & Water"],
   ["19", "Annapurna Handicrafts", "Handicrafts & Artisans"],
-  ["20", "Anu's Croll Painting", "Arts & Crafts"],
+  ["20", "Anu's Scroll Painting", "Arts & Crafts"],
   ["21", "Stree Shakthi Mahila Cheyutha Sangam, Tellapur", "Community Enterprise"],
   ["22", "Sarah Avali", "Design & Fashion"],
   ["23", "Hybrid Cognitive Computing", "AI & DeepTech"],
@@ -40,9 +40,9 @@ const RAW_EXPO2_EXHIBITORS = [
   ["25", "Kritham labs", "DeepTech & R&D"],
   ["26", "InfraSightAI", "AI & Infrastructure"],
   ["27", "Sketch Brains", "Design & Tech"],
-  ["28", "NavAIgator", "Smart Wayfinding & AI", true],
+  ["28", "NavAIgator", "Smart Indoor Wayfinding", true, "Outside, you've got Google Maps. Inside, you've got NavAIgator."],
   ["29", "Smart Pill Dispenser", "HealthTech & IoT"],
-  ["30", "Medlight", "MedTech & Healthcare"],
+  ["30", "Pottery Live stall", "Arts & Crafts"],
   ["31", "EVXpertz", "EV & Clean Mobility"],
   ["32", "Klarfin Technologies Private Limited", "FinTech & SaaS"],
   ["33", "Kreatr AI", "AI & Creative Tech"],
@@ -54,16 +54,16 @@ const RAW_EXPO2_EXHIBITORS = [
   ["39", "AI.HYR (Providentia Labs Pvt. Ltd.)", "AI & Talent Tech"],
   ["40", "Errai Labs Pvt. Ltd.", "DeepTech & AI"],
   ["41", "Triambika Foods Pvt Ltd", "Food & Nutrition"],
-  ["42", "Bloomfield foods private limited (Brand - Zero30)", "Food & Beverages"],
+  ["42", "Bloomfield Foods Private Limited (Brand - Zero30)", "Food & Beverages"],
   ["43", "Ascent YOUniverse School Program Pvt. Ltd.", "EdTech & Skilling"],
   ["44", "ReFlow (Ixora Corporate Services Pvt Ltd)", "Smart Sanitation & IoT"],
   ["45", "Shobha Consultancy", "Business Advisory"],
   ["46", "Moho -by Rinki", "Fashion & Lifestyle"],
-  ["47", "Yarn and beyond by nainy", "Textiles & Crafts"],
+  ["47", "Miara Collective LLP", "Fashion & Lifestyle"],
   ["48", "Samyama by Preeti", "Wellness & Lifestyle"],
   ["49", "Globetrotter Artisan India", "Handicrafts & Exports"],
   ["50", "Nava Women Thift Mutual Aided Co", "Community Finance"],
-  ["51", "Scared Honey", "Natural & Agri Foods"],
+  ["51", "Sacred Honey", "Natural & Agri Foods"],
   ["52", "Forest Flora Greens", "Agri & Botanicals"],
   ["53", "Siri Creations", "Apparel & Crafts"],
   ["54", "Sustech Innovations Pvt Ltd", "CleanTech & Engineering"],
@@ -82,16 +82,17 @@ const RAW_EXPO2_EXHIBITORS = [
   ["67", "WE Hub", "Women Entrepreneurship"]
 ];
 
-export const EXPO2_EXHIBITORS = RAW_EXPO2_EXHIBITORS.map(([booth, company, sector, featured]) => ({
+export const EXPO2_EXHIBITORS = RAW_EXPO2_EXHIBITORS.map(([booth, company, sector, featured, description]) => ({
   id: `expo2-${booth}`,
   booth,
   company,
   sector,
   group: GROUP_FOR_BOOTH(booth),
-  pavilion: "Expo Area 2",
-  pavilionLabel: "Expo Area 2 · Telangana Women Enterprises Pavilion",
+  pavilion: "Women Enterprise Pavilion",
+  pavilionLabel: "Women Enterprise Pavilion (Expo 2)",
   provisional: true,
-  featured: Boolean(featured)
+  featured: Boolean(featured),
+  description: description || `${company} — ${sector} showcase supported by ${GROUP_FOR_BOOTH(booth)}. Detailed exhibitor profile coming soon.`
 }));
 
 export const SUMMIT_PAVILIONS = [
@@ -164,8 +165,8 @@ export const SUMMIT_AGENDA = [
     time: "09:30 AM",
     track: "Women Enterprise",
     title: "Women Enterprise Conclave & Pavilion Inauguration",
-    venue: "Expo Area 2",
-    hallLabel: "Expo Area 2 · Telangana Women Enterprises Pavilion",
+    venue: "Women Enterprise Pavilion",
+    hallLabel: "Women Enterprise Pavilion (Expo 2)",
     summary: "Spotlight on women-led deep-tech, sustainability, culinary, and handloom ventures backed by WE Hub, SIE, ALEAP, FICCI, GYIP & NABARD.",
     featured: true
   },
@@ -243,7 +244,7 @@ export const SUMMIT_AGENDA = [
 
 // Map-verified nearest Toilet, Water Dispenser, and Smoking Area directions per campus location
 export const FACILITY_LOCATIONS = [
-  "Expo Area 2",
+  "Women Enterprise Pavilion",
   "Expo Area 1",
   "Expo Area 3",
   "Expo Area 4",
@@ -262,13 +263,13 @@ export function getFacilityGuidance(locationId, facilityType) {
     "The designated Smoking Area (marked as the red zone on the campus map) is right beside Expo 2 Road, between General Dining – 1 and Ministers Lounge.";
 
   const map = {
-    "Expo Area 2": {
+    "Women Enterprise Pavilion": {
       toilet:
-        "Step out of Expo Area 2's left-side (Ministers Lounge) exit onto Expo 2 Road — the nearest Toilet is immediately on your left (~15 metres from the doorway). A second Toilet sits just up beside Diesel Block & General Dining – 1.",
+        "Step out of Women Enterprise Pavilion (Expo 2) through the main courtyard entrance and turn right around the left corner toward Ministers Lounge — the nearest Toilet is right beside Expo 2 Road (~25 metres).",
       water:
-        "Step out of Expo Area 2's left-side exit onto Expo 2 Road — the Water Dispenser is right ahead on your left, directly beside the Toilet and opposite Ministers Lounge (~25 metres).",
+        "Step out of Women Enterprise Pavilion (Expo 2) toward Ministers Lounge — the Water Dispenser is right ahead beside the Toilet, opposite Ministers Lounge (~30 metres).",
       smoking:
-        `Step out of Expo Area 2's left-side exit onto Expo 2 Road — the Smoking Area (red box) is immediately across the road on your right (~30 metres).`
+        "Step out of Women Enterprise Pavilion (Expo 2) toward Ministers Lounge and walk up to Expo 2 Road — the Smoking Area (red box) is just across Expo 2 Road (~35 metres)."
     },
     "Expo Area 1": {
       toilet:
@@ -360,7 +361,7 @@ export function getFacilityGuidance(locationId, facilityType) {
     }
   };
 
-  const entry = map[locationId] || map["Expo Area 2"];
+  const entry = map[locationId] || map["Women Enterprise Pavilion"];
   if (facilityType === "toilet") return entry.toilet;
   if (facilityType === "water") return entry.water;
   return entry.smoking;

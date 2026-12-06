@@ -1,16 +1,12 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowLeftRight,
-  ArrowRight,
   ArrowUp,
-  Building2,
-  CheckCircle2,
   ChevronDown,
-  ChevronRight,
-  ChevronUp,
+  Compass,
   CornerUpLeft,
   CornerUpRight,
   Flag,
+  HelpCircle,
   LocateFixed,
   MapPin,
   Maximize2,
@@ -27,1121 +23,1465 @@ import {
   Sparkles,
   Store,
   Volume2,
-  VolumeX
+  VolumeX,
+  X
 } from "lucide-react";
 import {
-  CORE_DESTINATIONS,
+  findOptimalRoute,
   MAP_HEIGHT,
   MAP_WIDTH,
-  VENUE_LOCATIONS,
-  findOptimalRoute
-} from "./venueGraph.js";
+  VENUE_LOCATIONS
+} from "./venueGraph";
 import {
   EXPO2_HEIGHT,
   EXPO2_SPACES,
-  EXPO2_WIDTH,
-  findExpo2Route
-} from "./expo2Graph.js";
-import { EXPO2_EXHIBITORS } from "./summitData.js";
+  EXPO2_STALL_BOXES,
+  EXPO2_WIDTH
+} from "./expo2Graph";
+import { EXPO2_EXHIBITORS } from "./summitData";
 
-const CONFETTI_PARTICLES = [
-  { tx: -34, ty: -38, rot: -45, color: "#0059FF", shape: "rect" },
-  { tx: 0, ty: -46, rot: 25, color: "#01EDFA", shape: "circle" },
-  { tx: 34, ty: -36, rot: 55, color: "#10b981", shape: "rect" },
-  { tx: 46, ty: -10, rot: 80, color: "#f59e0b", shape: "circle" },
-  { tx: 40, ty: 24, rot: 120, color: "#02A6FD", shape: "rect" },
-  { tx: 18, ty: 42, rot: 150, color: "#3b82f6", shape: "circle" },
-  { tx: -16, ty: 44, rot: -140, color: "#01EDFA", shape: "rect" },
-  { tx: -40, ty: 26, rot: -110, color: "#10b981", shape: "circle" },
-  { tx: -46, ty: -8, rot: -75, color: "#0059FF", shape: "rect" },
-  { tx: -22, ty: -24, rot: -30, color: "#f59e0b", shape: "circle" },
-  { tx: 22, ty: -22, rot: 40, color: "#38bdf8", shape: "rect" },
-  { tx: 28, ty: 10, rot: 95, color: "#14b8a6", shape: "circle" },
-  { tx: -26, ty: 12, rot: -95, color: "#6366f1", shape: "rect" },
-  { tx: 0, ty: 32, rot: 180, color: "#02A6FD", shape: "circle" }
+const V_WIDTH = MAP_HEIGHT; // 842.25 after -90° rotation
+const V_HEIGHT = MAP_WIDTH; // 1190.25 after -90° rotation
+
+const QUICK_DESTINATIONS = [
+  { id: "Women Enterprise Pavilion", label: "Women Enterprise" },
+  { id: "Expo Area 1", label: "Expo 1" },
+  { id: "Expo Area 3", label: "Expo 3" },
+  { id: "Expo Area 4", label: "Expo 4" },
+  { id: "Expo Area 5", label: "Expo 5" },
+  { id: "Expo Area 6", label: "Expo 6" },
+  { id: "Inaugural Hall", label: "Inaugural" },
+  { id: "Telangana Pavilion", label: "Telangana" },
+  { id: "AVGC Food Court", label: "Food Court" },
+  { id: "General Dining – 1", label: "Dining 1" },
+  { id: "Bathukamma", label: "Bathukamma" },
+  { id: "Stage Area", label: "Stage Area" },
+  { id: "Tribal", label: "Tribal" }
 ];
 
-function TurnIcon({ turn, size = 18 }) {
-  if (turn === "left") return <CornerUpLeft size={size} />;
-  if (turn === "right") return <CornerUpRight size={size} />;
-  if (turn === "arrive") return <Flag size={size} />;
-  if (turn === "start") return <Navigation size={size} />;
-  if (turn === "back") return <RotateCcw size={size} />;
-  return <ArrowUp size={size} />;
-}
+const SOURCE_OPTIONS = VENUE_LOCATIONS.map((loc) => ({
+  id: loc.id,
+  label: loc.shortName
+}));
 
-function clamp(val, min, max) {
-  return Math.max(min, Math.min(max, val));
-}
+const SHOWCASE_SOURCES = new Set(["Gate", "Registration", "Admin Block"]);
+
+const GROUP_FILL = {
+  SERP: { fill: "#eef6ff", stroke: "#0059ff" },
+  MEPMA: { fill: "#ecfeff", stroke: "#0891b2" },
+  "Women MSME": { fill: "#f5f3ff", stroke: "#6d28d9" },
+  "Women Startups": { fill: "#f0fdf4", stroke: "#059669" },
+  Special: { fill: "#dbeafe", stroke: "#0059ff" }
+};
+
+const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+
+// Convert original horizontal map (x, y) into -90° rotated vertical coordinates
+const toVertical = (pt) => ({
+  x: pt.y,
+  y: MAP_WIDTH - pt.x
+});
+
+const stepTurnIcon = (turn, isFinal) => {
+  if (isFinal) return <Flag size={18} />;
+  if (turn === "left") return <CornerUpLeft size={18} />;
+  if (turn === "right") return <CornerUpRight size={18} />;
+  if (turn === "start") return <Navigation size={18} />;
+  return <ArrowUp size={18} />;
+};
+
+const interpolatePolyline = (pts, ratio) => {
+  if (!pts || pts.length === 0) return { x: 0, y: 0 };
+  if (pts.length === 1 || ratio <= 0) return pts[0];
+  if (ratio >= 1) return pts[pts.length - 1];
+
+  let total = 0;
+  const segs = [];
+  for (let i = 1; i < pts.length; i++) {
+    const d = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    segs.push(d);
+    total += d;
+  }
+  if (total <= 0) return pts[0];
+
+  const target = total * ratio;
+  let acc = 0;
+  for (let i = 0; i < segs.length; i++) {
+    const d = segs[i];
+    if (acc + d >= target && d > 0) {
+      const t = (target - acc) / d;
+      return {
+        x: pts[i].x + (pts[i + 1].x - pts[i].x) * t,
+        y: pts[i].y + (pts[i + 1].y - pts[i].y) * t
+      };
+    }
+    acc += d;
+  }
+  return pts[pts.length - 1];
+};
+
+const wrapCompanyLines = (name, maxChars = 11, maxLines = 3) => {
+  const words = name.replace(/\s*\(Brand\s*-\s*/i, " (").split(/\s+/);
+  const lines = [];
+  let cur = "";
+  for (const w of words) {
+    if (!cur) {
+      cur = w;
+    } else if (cur.length + 1 + w.length <= maxChars) {
+      cur += ` ${w}`;
+    } else {
+      lines.push(cur);
+      cur = w;
+      if (lines.length === maxLines - 1) break;
+    }
+  }
+  if (cur && lines.length < maxLines) {
+    const remainingWords = words.slice(lines.join(" ").split(/\s+/).filter(Boolean).length);
+    const tail = lines.length === maxLines - 1 && remainingWords.length > 0 ? remainingWords.join(" ") : cur;
+    lines.push(tail.length > maxChars + 2 ? `${tail.slice(0, maxChars)}…` : tail);
+  }
+  return lines.slice(0, maxLines);
+};
 
 export default function VenueMapView({
-  mapMode,
-  setMapMode,
   source,
-  setSource,
   destination,
-  setDestination,
-  expo2Source,
-  setExpo2Source,
-  expo2Dest,
-  setExpo2Dest
+  onChangeSource,
+  onChangeDestination,
+  mapLayer = "campus",
+  onChangeMapLayer,
+  focusedBooth,
+  onSelectBooth,
+  onOpenNavi
 }) {
-  const [search, setSearch] = useState("");
-  const [navActive, setNavActive] = useState(false);
+  const [routeMode, setRouteMode] = useState("showcase");
+  const [isPlaying, setIsPlaying] = useState(true);
   const [isPaused, setIsPaused] = useState(false);
-  const [activeStepIdx, setActiveStepIdx] = useState(0);
-  const [repeatPulseKey, setRepeatPulseKey] = useState(0);
-  const [voiceEnabled, setVoiceEnabled] = useState(true);
-  const [followCamera, setFollowCamera] = useState(true);
+  const [voiceOn, setVoiceOn] = useState(true);
+  const [currentStepIndex, setCurrentStepIndex] = useState(0);
+  const [stepProgress, setStepProgress] = useState(0);
+  const [replayNonce, setReplayNonce] = useState(0);
+  const [following, setFollowing] = useState(true);
   const [showAllSteps, setShowAllSteps] = useState(false);
+  const [showSourceMenu, setShowSourceMenu] = useState(false);
+  const [tappedZone, setTappedZone] = useState(null);
+  const [arrivalConfetti, setArrivalConfetti] = useState(false);
 
-  const [cam, setCam] = useState({ scale: 1, tx: 0, ty: 0 });
-  const [isDragging, setIsDragging] = useState(false);
+  // Expo 2 interactive stalls state
+  const [boothFilter, setBoothFilter] = useState("");
+  const [selectedSpaceNote, setSelectedSpaceNote] = useState(null);
+
+  // Pan & zoom state shared smoothly across views
+  const [cam, setCam] = useState({ scale: 1, x: 0, y: 0 });
+  const [smoothTransition, setSmoothTransition] = useState(true);
+  const [expo2Cam, setExpo2Cam] = useState({ scale: 1, x: 0, y: 0 });
+
   const viewportRef = useRef(null);
   const mediaRef = useRef(null);
-  const followRef = useRef(true);
-  const dragRef = useRef({ active: false, startX: 0, startY: 0, origTx: 0, origTy: 0, moved: false });
+  const expo2ViewportRef = useRef(null);
+  const expo2MediaRef = useRef(null);
+
+  const followingRef = useRef(true);
+  followingRef.current = following;
+
   const pointersRef = useRef(new Map());
-  const pinchRef = useRef({ active: false, startDist: 0, startScale: 1, midX: 0, midY: 0, origTx: 0, origTy: 0 });
-  const timerRef = useRef(null);
+  const gestureRef = useRef({
+    dragging: false,
+    moved: false,
+    startX: 0,
+    startY: 0,
+    startCamX: 0,
+    startCamY: 0,
+    pinchDist: 0,
+    pinchScale: 1
+  });
 
-  const setFollow = useCallback((val) => {
-    followRef.current = val;
-    setFollowCamera(val);
+  const stepAnimRafRef = useRef(null);
+  const autoAdvanceTimerRef = useRef(null);
+
+  const route = useMemo(
+    () => findOptimalRoute(source, destination, routeMode),
+    [source, destination, routeMode]
+  );
+
+  const activeStep =
+    route.steps[currentStepIndex] || route.steps[route.steps.length - 1] || null;
+  const activePts = activeStep?.points || route.points || [];
+  const movingDotPt = useMemo(
+    () => interpolatePolyline(activePts, stepProgress),
+    [activePts, stepProgress]
+  );
+
+  const exhibitorByBooth = useMemo(() => {
+    const map = {};
+    for (const ex of EXPO2_EXHIBITORS) map[ex.booth] = ex;
+    return map;
   }, []);
 
-  const isExpo2 = mapMode === "expo2";
-  const svgW = isExpo2 ? EXPO2_WIDTH : MAP_WIDTH;
-  const svgH = isExpo2 ? EXPO2_HEIGHT : MAP_HEIGHT;
-  const curSrc = isExpo2 ? expo2Source : source;
-  const curDst = isExpo2 ? expo2Dest : destination;
+  const selectedExhibitor = useMemo(
+    () => (focusedBooth ? exhibitorByBooth[focusedBooth] || null : null),
+    [focusedBooth, exhibitorByBooth]
+  );
 
-  const coreLocations = useMemo(() => VENUE_LOCATIONS.filter((l) => l.core), []);
-  const extraLocations = useMemo(() => VENUE_LOCATIONS.filter((l) => !l.core), []);
+  const showcaseApplicable = SHOWCASE_SOURCES.has(source);
 
-  const sidebarItems = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!isExpo2) {
-      const list = q ? VENUE_LOCATIONS.map((l) => l.id) : CORE_DESTINATIONS;
-      return list
-        .filter((name) => name.toLowerCase().includes(q))
-        .map((name, idx) => ({
-          id: name,
-          code: String(VENUE_LOCATIONS.findIndex((l) => l.id === name) + 1).padStart(2, "0"),
-          title: name,
-          sub: name === source ? "Starting point" : `Route from ${source}`
-        }));
+  const clampCamera = (nextCam, vpEl, mEl) => {
+    if (!vpEl || !mEl) return nextCam;
+    const vw = vpEl.clientWidth || 360;
+    const vh = vpEl.clientHeight || 520;
+    const mw = mEl.clientWidth || vw;
+    const mh = mEl.clientHeight || vh;
+    const scale = clamp(nextCam.scale, 1, 5.2);
+    const scaledW = mw * scale;
+    const scaledH = mh * scale;
+    const minX = Math.min(0, vw - scaledW);
+    const maxX = scaledW < vw ? (vw - scaledW) / 2 : 0;
+    const minY = Math.min(0, vh - scaledH);
+    const maxY = scaledH < vh ? (vh - scaledH) / 2 : 0;
+    return {
+      scale,
+      x: clamp(nextCam.x, minX, maxX),
+      y: clamp(nextCam.y, minY, maxY)
+    };
+  };
+
+  // Focus camera onto original horizontal SVG points converted to rotated vertical frame
+  const focusCampusPoints = (origPts, instant = false, maxScale = 2.65) => {
+    const vp = viewportRef.current;
+    const media = mediaRef.current;
+    if (!vp || !media || !origPts || origPts.length === 0) return;
+
+    const vw = vp.clientWidth;
+    const vh = vp.clientHeight;
+    const mw = media.clientWidth;
+    const mh = media.clientHeight;
+    if (!vw || !vh || !mw || !mh) return;
+
+    const vPts = origPts.map(toVertical);
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const p of vPts) {
+      if (p.x < minX) minX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y > maxY) maxY = p.y;
     }
-    const boothItems = EXPO2_EXHIBITORS.map((ex) => ({
-      id: ex.booth,
-      code: ex.booth,
-      title: ex.company,
-      sub: `Booth ${ex.booth} · ${ex.group}`
-    }));
-    const spaceItems = EXPO2_SPACES.map((sp, i) => ({
-      id: sp.id,
-      code: `Z${i + 1}`,
-      title: sp.name,
-      sub: sp.kind
-    }));
-    return [...spaceItems, ...boothItems].filter(
-      (item) =>
-        !q ||
-        item.title.toLowerCase().includes(q) ||
-        item.code.toLowerCase().includes(q) ||
-        item.sub.toLowerCase().includes(q)
+
+    const spanX = Math.max(95, maxX - minX + 130);
+    const spanY = Math.max(120, maxY - minY + 145);
+
+    const basePtX = (mw / V_WIDTH) * spanX;
+    const basePtY = (mh / V_HEIGHT) * spanY;
+    const fitScale = clamp(Math.min((vw * 0.84) / basePtX, (vh * 0.8) / basePtY), 1.05, maxScale);
+
+    const cx = ((minX + maxX) / 2 / V_WIDTH) * mw;
+    const cy = ((minY + maxY) / 2 / V_HEIGHT) * mh;
+
+    setSmoothTransition(!instant);
+    setCam(
+      clampCamera(
+        {
+          scale: fitScale,
+          x: vw / 2 - cx * fitScale,
+          y: vh / 2 - cy * fitScale
+        },
+        vp,
+        media
+      )
     );
-  }, [isExpo2, search, source]);
+  };
 
-  const route = useMemo(() => {
-    if (isExpo2) return findExpo2Route(expo2Source, expo2Dest, EXPO2_EXHIBITORS);
-    return findOptimalRoute(source, destination);
-  }, [isExpo2, source, destination, expo2Source, expo2Dest]);
+  const resetCampusOverview = () => {
+    setFollowing(false);
+    followingRef.current = false;
+    setSmoothTransition(true);
+    focusCampusPoints(route.points, false, 1.9);
+  };
 
-  const activeStep = route?.steps[activeStepIdx] || route?.steps[0] || null;
-  const isAtDestination = Boolean(
-    navActive && route && activeStepIdx >= route.steps.length - 1
-  );
-
-  const completedPathD = useMemo(() => {
-    if (!route || !navActive || activeStepIdx <= 0) return "";
-    return route.steps
-      .slice(0, activeStepIdx)
-      .map((s) => s.segmentD)
-      .join(" ");
-  }, [route, navActive, activeStepIdx]);
-
-  const upcomingPathD = useMemo(() => {
-    if (!route || !navActive) return "";
-    return route.steps
-      .slice(activeStepIdx + 1)
-      .map((s) => s.segmentD)
-      .join(" ");
-  }, [route, navActive, activeStepIdx]);
-
-  const stopSpeech = useCallback(() => {
-    if (typeof window !== "undefined" && window.speechSynthesis) {
-      window.speechSynthesis.cancel();
-    }
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-  }, []);
-
-  const speakText = useCallback(
-    (text, onDone) => {
-      stopSpeech();
-      if (!voiceEnabled || typeof window === "undefined" || !window.speechSynthesis) {
-        if (onDone) timerRef.current = setTimeout(onDone, 3600);
-        return;
-      }
-      const utter = new SpeechSynthesisUtterance(text);
-      utter.rate = 0.96;
-      let finished = false;
-      const doneOnce = () => {
-        if (finished) return;
-        finished = true;
-        if (timerRef.current) {
-          clearTimeout(timerRef.current);
-          timerRef.current = null;
-        }
-        if (onDone) timerRef.current = setTimeout(onDone, 850);
-      };
-      utter.onend = doneOnce;
-      utter.onerror = doneOnce;
-      timerRef.current = setTimeout(doneOnce, Math.max(4200, text.length * 75));
-      window.speechSynthesis.speak(utter);
-    },
-    [voiceEnabled, stopSpeech]
-  );
-
-  const clampCamera = useCallback(
-    (scale, tx, ty) => {
-      const vp = viewportRef.current;
-      if (!vp) return { scale, tx, ty };
-      const vw = vp.clientWidth;
-      const vh = vp.clientHeight;
-      const pad = 90;
-      return {
-        scale,
-        tx: clamp(tx, vw - vw * scale - pad, pad),
-        ty: clamp(ty, vh - vh * scale - pad, pad)
-      };
-    },
-    []
-  );
-
-  // Measure actual un-transformed media box position inside viewport for exact pan/zoom alignment
-  const focusOnSvgBox = useCallback(
-    (pts, minZoom = 1, maxZoom = 2.6, padding = 120) => {
-      const vp = viewportRef.current;
-      const media = mediaRef.current;
-      if (!vp || !media || !pts || pts.length === 0) return;
-
-      const vw = vp.clientWidth;
-      const vh = vp.clientHeight;
-      const mw = media.offsetWidth;
-      const mh = media.offsetHeight;
-      const ml = media.offsetLeft;
-      const mt = media.offsetTop;
-      if (!vw || !vh || !mw || !mh) return;
-
-      let minX = Infinity,
-        minY = Infinity,
-        maxX = -Infinity,
-        maxY = -Infinity;
-      for (const p of pts) {
-        if (p.x < minX) minX = p.x;
-        if (p.y < minY) minY = p.y;
-        if (p.x > maxX) maxX = p.x;
-        if (p.y > maxY) maxY = p.y;
-      }
-
-      minX = Math.max(0, minX - padding);
-      minY = Math.max(0, minY - padding);
-      maxX = Math.min(svgW, maxX + padding);
-      maxY = Math.min(svgH, maxY + padding);
-
-      const boxW = Math.max(150, maxX - minX);
-      const boxH = Math.max(110, maxY - minY);
-
-      const pxPerSvgX = mw / svgW;
-      const pxPerSvgY = mh / svgH;
-
-      const targetScale = clamp(
-        Math.min(vw / (boxW * pxPerSvgX), vh / (boxH * pxPerSvgY)),
-        minZoom,
-        maxZoom
-      );
-
-      const cxPx = ml + ((minX + maxX) / 2) * pxPerSvgX;
-      const cyPx = mt + ((minY + maxY) / 2) * pxPerSvgY;
-
-      const rawTx = vw / 2 - cxPx * targetScale;
-      const rawTy = vh / 2 - cyPx * targetScale;
-
-      setCam(clampCamera(targetScale, rawTx, rawTy));
-    },
-    [svgW, svgH, clampCamera]
-  );
-
-  const fitFullRoute = useCallback(() => {
-    if (!route?.points?.length) {
-      setCam({ scale: 1, tx: 0, ty: 0 });
-      return;
-    }
-    focusOnSvgBox(route.points, 1.05, 2.3, 95);
-  }, [route, focusOnSvgBox]);
-
-  const resetZoom = useCallback(() => {
-    setFollow(false);
-    setCam({ scale: 1, tx: 0, ty: 0 });
-  }, [setFollow]);
-
-  // Reset playback and frame route when mode/source/destination changes
+  // Reset guidance cleanly when route changes
   useEffect(() => {
-    stopSpeech();
-    setNavActive(false);
+    setCurrentStepIndex(0);
+    setStepProgress(0);
+    setIsPlaying(true);
     setIsPaused(false);
-    setActiveStepIdx(0);
-    setFollow(true);
-    const id = requestAnimationFrame(() => {
-      fitFullRoute();
-    });
-    return () => cancelAnimationFrame(id);
-  }, [mapMode, curSrc, curDst, fitFullRoute, stopSpeech, setFollow]);
+    setFollowing(true);
+    followingRef.current = true;
+    setTappedZone(null);
+    setArrivalConfetti(false);
+    setReplayNonce((n) => n + 1);
+  }, [source, destination, routeMode]);
 
-  // Step camera follow while navigating
+  // Auto-pan & zoom smoothly to active step when following is ON
   useEffect(() => {
-    if (!navActive || !followRef.current || !activeStep) return;
-    const pts = activeStep.points?.length
-      ? activeStep.points
-      : [activeStep.fromPt, activeStep.toPt];
-    focusOnSvgBox(pts, 1.45, 2.75, 115);
-  }, [navActive, activeStepIdx, activeStep, focusOnSvgBox]);
-
-  const buildSpokenInstruction = useCallback(
-    (step, idx) => {
-      if (!route || !step) return "";
-      const isLast = idx >= route.steps.length - 1;
-      if (isLast) {
-        return `${step.instruction} You have reached ${route.destination.name}.`;
+    if (mapLayer !== "campus") return;
+    if (!followingRef.current) return;
+    const t = setTimeout(() => {
+      if (!followingRef.current) return;
+      if (activeStep?.points?.length) {
+        focusCampusPoints(activeStep.points, false, 2.55);
+      } else if (route.points?.length) {
+        focusCampusPoints(route.points, false, 1.85);
       }
-      return step.instruction;
-    },
-    [route]
-  );
+    }, 60);
+    return () => clearTimeout(t);
+  }, [currentStepIndex, mapLayer, route.points, activeStep]);
 
-  // Playback auto-advance
+  // Middle-ground paced step-by-step playback: speak -> pause proportional to distance -> advance
   useEffect(() => {
-    if (!navActive || isPaused || !route) {
-      stopSpeech();
+    if (stepAnimRafRef.current) cancelAnimationFrame(stepAnimRafRef.current);
+    if (autoAdvanceTimerRef.current) clearTimeout(autoAdvanceTimerRef.current);
+
+    if (mapLayer !== "campus" || !route.steps.length || !activeStep) {
+      if (typeof window !== "undefined" && window.speechSynthesis) {
+        window.speechSynthesis.cancel();
+      }
       return;
     }
-    const step = route.steps[activeStepIdx];
-    if (!step) return;
 
-    const isLast = activeStepIdx >= route.steps.length - 1;
-    const spoken = buildSpokenInstruction(step, activeStepIdx);
-
-    speakText(spoken, () => {
-      if (!isLast) {
-        setActiveStepIdx((prev) => Math.min(route.steps.length - 1, prev + 1));
-      } else {
-        setIsPaused(true);
+    if (!isPlaying || isPaused) {
+      if (typeof window !== "undefined" && window.speechSynthesis) {
+        window.speechSynthesis.cancel();
       }
-    });
+      return;
+    }
 
-    return () => stopSpeech();
-  }, [navActive, isPaused, activeStepIdx, route, buildSpokenInstruction, speakText, stopSpeech]);
+    let cancelled = false;
+    const isLastStep = currentStepIndex >= route.steps.length - 1;
+    const dwellMs = isLastStep
+      ? 2400
+      : Math.round(clamp(2600 + (activeStep.distanceMeters || 60) * 16, 3000, 6200));
 
-  useEffect(() => () => stopSpeech(), [stopSpeech]);
+    const startWalkProgress = () => {
+      if (cancelled) return;
+      const startAt = performance.now();
+      const tick = (now) => {
+        if (cancelled) return;
+        const t = Math.min(1, (now - startAt) / dwellMs);
+        setStepProgress(t);
+        if (t < 1) {
+          stepAnimRafRef.current = requestAnimationFrame(tick);
+        } else if (isLastStep) {
+          setArrivalConfetti(true);
+          setIsPlaying(false);
+        } else {
+          setStepProgress(0);
+          setCurrentStepIndex((idx) => Math.min(route.steps.length - 1, idx + 1));
+        }
+      };
+      stepAnimRafRef.current = requestAnimationFrame(tick);
+    };
 
-  // Wheel zoom around pointer
+    const spokenText = `${activeStep.instruction.replace(/\bm\b/g, "metres")}${
+      activeStep.landmarkNote ? `. ${activeStep.landmarkNote}` : ""
+    }${isLastStep ? `. You have arrived at ${route.destination.name}.` : ""}`;
+
+    if (voiceOn && typeof window !== "undefined" && window.speechSynthesis) {
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(spokenText);
+        utter.rate = 1.02;
+        utter.lang = "en-IN";
+        let startedWalk = false;
+        const beginOnce = () => {
+          if (startedWalk || cancelled) return;
+          startedWalk = true;
+          startWalkProgress();
+        };
+        utter.onend = beginOnce;
+        utter.onerror = beginOnce;
+        const estSpeechMs = clamp(spokenText.split(/\s+/).length * 430, 1800, 7500);
+        autoAdvanceTimerRef.current = setTimeout(beginOnce, estSpeechMs);
+        window.speechSynthesis.speak(utter);
+      } catch {
+        startWalkProgress();
+      }
+    } else {
+      startWalkProgress();
+    }
+
+    return () => {
+      cancelled = true;
+      if (stepAnimRafRef.current) cancelAnimationFrame(stepAnimRafRef.current);
+      if (autoAdvanceTimerRef.current) clearTimeout(autoAdvanceTimerRef.current);
+      if (typeof window !== "undefined" && window.speechSynthesis) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, [
+    mapLayer,
+    isPlaying,
+    isPaused,
+    currentStepIndex,
+    replayNonce,
+    voiceOn,
+    route.destination.name,
+    route.steps.length,
+    activeStep
+  ]);
+
+  const normalizedFilter = boothFilter.trim().toLowerCase();
+
+  const matchingStalls = useMemo(() => {
+    if (!normalizedFilter) return [];
+    return EXPO2_EXHIBITORS.filter(
+      (ex) =>
+        ex.booth.includes(normalizedFilter) ||
+        ex.company.toLowerCase().includes(normalizedFilter) ||
+        ex.sector.toLowerCase().includes(normalizedFilter) ||
+        ex.group.toLowerCase().includes(normalizedFilter)
+    );
+  }, [normalizedFilter]);
+
+  // Focus Expo 2 booth when jumped from Assistant/Exhibitors or narrowed via search
   useEffect(() => {
-    const el = viewportRef.current;
-    if (!el) return;
-    const onWheel = (e) => {
+    if (mapLayer !== "expo2") return;
+    const targetBooth =
+      focusedBooth || (normalizedFilter && matchingStalls.length > 0 ? matchingStalls[0].booth : null);
+    if (!targetBooth) return;
+    const stall = EXPO2_STALL_BOXES.find((s) => s.booth === targetBooth);
+    const vp = expo2ViewportRef.current;
+    const media = expo2MediaRef.current;
+    if (!stall || !vp || !media) return;
+    const vw = vp.clientWidth;
+    const vh = vp.clientHeight;
+    const mw = media.clientWidth;
+    const mh = media.clientHeight;
+    if (!vw || !vh || !mw || !mh) return;
+    const scale = 2.6;
+    const cx = (stall.cx / EXPO2_WIDTH) * mw;
+    const cy = (stall.cy / EXPO2_HEIGHT) * mh;
+    setExpo2Cam(
+      clampCamera(
+        { scale, x: vw / 2 - cx * scale, y: vh / 2 - cy * scale },
+        vp,
+        media
+      )
+    );
+  }, [mapLayer, focusedBooth, normalizedFilter, matchingStalls]);
+
+  // Unified pointer pan & pinch handler generator for Campus and Expo 2 viewports
+  const makePointerHandlers = (isExpo2) => {
+    const vp = () => (isExpo2 ? expo2ViewportRef.current : viewportRef.current);
+    const media = () => (isExpo2 ? expo2MediaRef.current : mediaRef.current);
+    const setTargetCam = isExpo2 ? setExpo2Cam : setCam;
+    const getCurCam = isExpo2 ? expo2Cam : cam;
+
+    return {
+      onPointerDown: (e) => {
+        if (e.button && e.button !== 0) return;
+        // Defer setPointerCapture until >6px drag so normal taps still click SVG <rect> / buttons cleanly
+        pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (!isExpo2) setSmoothTransition(false);
+
+        if (pointersRef.current.size === 1) {
+          gestureRef.current = {
+            dragging: true,
+            moved: false,
+            startX: e.clientX,
+            startY: e.clientY,
+            startCamX: getCurCam.x,
+            startCamY: getCurCam.y,
+            pinchDist: 0,
+            pinchScale: getCurCam.scale
+          };
+        } else if (pointersRef.current.size === 2) {
+          const pts = [...pointersRef.current.values()];
+          gestureRef.current.pinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+          gestureRef.current.pinchScale = getCurCam.scale;
+          if (!isExpo2) {
+            setFollowing(false);
+            followingRef.current = false;
+          }
+        }
+      },
+      onPointerMove: (e) => {
+        if (!pointersRef.current.has(e.pointerId)) return;
+        pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (pointersRef.current.size === 2) {
+          const pts = [...pointersRef.current.values()];
+          const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+          if (gestureRef.current.pinchDist > 8) {
+            const factor = dist / gestureRef.current.pinchDist;
+            const targetScale = clamp(gestureRef.current.pinchScale * factor, 1, 5.2);
+            const vpEl = vp();
+            const rect = vpEl?.getBoundingClientRect();
+            const midX = rect ? (pts[0].x + pts[1].x) / 2 - rect.left : 0;
+            const midY = rect ? (pts[0].y + pts[1].y) / 2 - rect.top : 0;
+            setTargetCam((prev) => {
+              const ratio = targetScale / prev.scale;
+              return clampCamera(
+                {
+                  scale: targetScale,
+                  x: midX - (midX - prev.x) * ratio,
+                  y: midY - (midY - prev.y) * ratio
+                },
+                vp(),
+                media()
+              );
+            });
+          }
+          return;
+        }
+
+        if (!gestureRef.current.dragging) return;
+        const dx = e.clientX - gestureRef.current.startX;
+        const dy = e.clientY - gestureRef.current.startY;
+        if (Math.hypot(dx, dy) > 6) {
+          if (!gestureRef.current.moved) {
+            e.currentTarget.setPointerCapture?.(e.pointerId);
+          }
+          gestureRef.current.moved = true;
+          if (!isExpo2 && followingRef.current) {
+            setFollowing(false);
+            followingRef.current = false;
+          }
+        }
+        setTargetCam((prev) =>
+          clampCamera(
+            {
+              scale: prev.scale,
+              x: gestureRef.current.startCamX + dx,
+              y: gestureRef.current.startCamY + dy
+            },
+            vp(),
+            media()
+          )
+        );
+      },
+      onPointerUp: (e) => {
+        pointersRef.current.delete(e.pointerId);
+        if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+        if (pointersRef.current.size === 0) gestureRef.current.dragging = false;
+      }
+    };
+  };
+
+  // Non-passive wheel zoom so desktop wheel zooms smoothly without console warnings or page scroll
+  useEffect(() => {
+    const isExpo2 = mapLayer === "expo2";
+    const vpEl = isExpo2 ? expo2ViewportRef.current : viewportRef.current;
+    const mEl = isExpo2 ? expo2MediaRef.current : mediaRef.current;
+    if (!vpEl || !mEl) return;
+    const setTargetCam = isExpo2 ? setExpo2Cam : setCam;
+    const onNativeWheel = (e) => {
       e.preventDefault();
-      setFollow(false);
-      const rect = el.getBoundingClientRect();
+      if (!isExpo2) {
+        setSmoothTransition(false);
+        setFollowing(false);
+        followingRef.current = false;
+      }
+      const rect = vpEl.getBoundingClientRect();
       const px = e.clientX - rect.left;
       const py = e.clientY - rect.top;
-      const factor = e.deltaY < 0 ? 1.18 : 1 / 1.18;
-      setCam((prev) => {
-        const nextScale = clamp(prev.scale * factor, 1, 5);
+      const delta = e.deltaY < 0 ? 1.18 : 0.85;
+      setTargetCam((prev) => {
+        const nextScale = clamp(prev.scale * delta, 1, 5.2);
         const ratio = nextScale / prev.scale;
         return clampCamera(
-          nextScale,
-          px - (px - prev.tx) * ratio,
-          py - (py - prev.ty) * ratio
+          {
+            scale: nextScale,
+            x: px - (px - prev.x) * ratio,
+            y: py - (py - prev.y) * ratio
+          },
+          vpEl,
+          mEl
         );
       });
     };
-    el.addEventListener("wheel", onWheel, { passive: false });
-    return () => el.removeEventListener("wheel", onWheel);
-  }, [clampCamera, setFollow]);
+    vpEl.addEventListener("wheel", onNativeWheel, { passive: false });
+    return () => vpEl.removeEventListener("wheel", onNativeWheel);
+  }, [mapLayer]);
 
-  const zoomBy = (factor) => {
-    setFollow(false);
-    const el = viewportRef.current;
-    if (!el) return;
-    const cx = el.clientWidth / 2;
-    const cy = el.clientHeight / 2;
-    setCam((prev) => {
-      const nextScale = clamp(prev.scale * factor, 1, 5);
+  const adjustZoom = (isExpo2, factor) => {
+    const vpEl = isExpo2 ? expo2ViewportRef.current : viewportRef.current;
+    const mEl = isExpo2 ? expo2MediaRef.current : mediaRef.current;
+    const setTargetCam = isExpo2 ? setExpo2Cam : setCam;
+    if (!vpEl || !mEl) return;
+    if (!isExpo2) {
+      setSmoothTransition(true);
+      setFollowing(false);
+      followingRef.current = false;
+    }
+    const cx = vpEl.clientWidth / 2;
+    const cy = vpEl.clientHeight / 2;
+    setTargetCam((prev) => {
+      const nextScale = clamp(prev.scale * factor, 1, 5.2);
       const ratio = nextScale / prev.scale;
       return clampCamera(
-        nextScale,
-        cx - (cx - prev.tx) * ratio,
-        cy - (cy - prev.ty) * ratio
+        { scale: nextScale, x: cx - (cx - prev.x) * ratio, y: cy - (cy - prev.y) * ratio },
+        vpEl,
+        mEl
       );
     });
   };
 
-  const handlePointerDown = (e) => {
-    if (e.target.closest(".map-hud-controls")) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-
-    if (pointersRef.current.size === 1) {
-      setIsDragging(true);
-      dragRef.current = {
-        active: true,
-        startX: e.clientX,
-        startY: e.clientY,
-        origTx: cam.tx,
-        origTy: cam.ty,
-        moved: false
-      };
-    } else if (pointersRef.current.size === 2) {
-      setFollow(false);
-      dragRef.current.active = false;
-      const pts = [...pointersRef.current.values()];
-      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
-      const rect = viewportRef.current.getBoundingClientRect();
-      pinchRef.current = {
-        active: true,
-        startDist: dist,
-        startScale: cam.scale,
-        midX: (pts[0].x + pts[1].x) / 2 - rect.left,
-        midY: (pts[0].y + pts[1].y) / 2 - rect.top,
-        origTx: cam.tx,
-        origTy: cam.ty
-      };
-    }
-  };
-
-  const handlePointerMove = (e) => {
-    if (!pointersRef.current.has(e.pointerId)) return;
-    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-
-    if (pointersRef.current.size === 2 && pinchRef.current.active) {
-      const pts = [...pointersRef.current.values()];
-      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
-      const p = pinchRef.current;
-      const nextScale = clamp(p.startScale * (dist / p.startDist), 1, 5);
-      const ratio = nextScale / p.startScale;
-      setCam(
-        clampCamera(
-          nextScale,
-          p.midX - (p.midX - p.origTx) * ratio,
-          p.midY - (p.midY - p.origTy) * ratio
-        )
-      );
-    } else if (dragRef.current.active) {
-      const dx = e.clientX - dragRef.current.startX;
-      const dy = e.clientY - dragRef.current.startY;
-      if (!dragRef.current.moved && Math.hypot(dx, dy) > 3) {
-        dragRef.current.moved = true;
-        setFollow(false);
+  const handlePauseResume = () => {
+    if (!isPlaying) {
+      // Restart from current or beginning
+      if (currentStepIndex >= route.steps.length - 1 && stepProgress >= 0.99) {
+        setCurrentStepIndex(0);
+        setStepProgress(0);
       }
-      setCam((prev) =>
-        clampCamera(prev.scale, dragRef.current.origTx + dx, dragRef.current.origTy + dy)
-      );
-    }
-  };
-
-  const handlePointerUp = (e) => {
-    pointersRef.current.delete(e.pointerId);
-    if (pointersRef.current.size < 2) pinchRef.current.active = false;
-    if (pointersRef.current.size === 0) {
-      dragRef.current.active = false;
-      setIsDragging(false);
-    }
-  };
-
-  const handleStartOrTogglePause = () => {
-    setFollow(true);
-    if (!navActive) {
-      setActiveStepIdx(0);
       setIsPaused(false);
-      setNavActive(true);
-      setRepeatPulseKey((k) => k + 1);
+      setIsPlaying(true);
+      setReplayNonce((n) => n + 1);
       return;
     }
-    if (isPaused) {
-      if (activeStepIdx >= (route?.steps.length || 1) - 1) setActiveStepIdx(0);
-      setIsPaused(false);
-    } else {
-      stopSpeech();
-      setIsPaused(true);
-    }
+    setIsPaused((p) => !p);
   };
 
   const handleRestart = () => {
-    stopSpeech();
-    setFollow(true);
-    setActiveStepIdx(0);
+    setCurrentStepIndex(0);
+    setStepProgress(0);
     setIsPaused(false);
-    setNavActive(true);
-    setRepeatPulseKey((k) => k + 1);
-    if (route?.steps[0]) focusOnSvgBox(route.steps[0].points, 1.45, 2.75, 115);
-  };
-
-  const handleRepeat = () => {
-    if (!route || !activeStep) return;
-    setFollow(true);
-    if (!navActive) {
-      setNavActive(true);
-      setIsPaused(true);
-    }
-    setRepeatPulseKey((k) => k + 1);
-    focusOnSvgBox(activeStep.points, 1.5, 2.75, 115);
-    speakText(buildSpokenInstruction(activeStep, activeStepIdx));
+    setIsPlaying(true);
+    setFollowing(true);
+    followingRef.current = true;
+    setArrivalConfetti(false);
+    setReplayNonce((n) => n + 1);
   };
 
   const handlePrevStep = () => {
-    if (!route) return;
-    setFollow(true);
-    if (!navActive) {
-      setNavActive(true);
-      setIsPaused(true);
-      setActiveStepIdx(0);
-      return;
-    }
-    const prevIdx = Math.max(0, activeStepIdx - 1);
-    setActiveStepIdx(prevIdx);
-    setRepeatPulseKey((k) => k + 1);
-    if (isPaused && route.steps[prevIdx]) {
-      speakText(buildSpokenInstruction(route.steps[prevIdx], prevIdx));
-    }
+    setStepProgress(0);
+    setCurrentStepIndex((i) => Math.max(0, i - 1));
+    setIsPaused(false);
+    setIsPlaying(true);
+    setFollowing(true);
+    followingRef.current = true;
+    setReplayNonce((n) => n + 1);
   };
 
   const handleNextStep = () => {
-    if (!route) return;
-    setFollow(true);
-    if (!navActive) {
-      setNavActive(true);
-      setIsPaused(true);
-      setActiveStepIdx(0);
-      return;
-    }
-    const nextIdx = Math.min(route.steps.length - 1, activeStepIdx + 1);
-    setActiveStepIdx(nextIdx);
-    setRepeatPulseKey((k) => k + 1);
-    if (isPaused && route.steps[nextIdx]) {
-      speakText(buildSpokenInstruction(route.steps[nextIdx], nextIdx));
-    }
+    setStepProgress(0);
+    setCurrentStepIndex((i) => Math.min(route.steps.length - 1, i + 1));
+    setIsPaused(false);
+    setIsPlaying(true);
+    setFollowing(true);
+    followingRef.current = true;
+    setReplayNonce((n) => n + 1);
   };
 
-  const handleSelectStep = (idx) => {
-    if (!route) return;
-    setFollow(true);
-    setNavActive(true);
-    setIsPaused(true);
-    setActiveStepIdx(idx);
-    setRepeatPulseKey((k) => k + 1);
-    const s = route.steps[idx];
-    if (s) {
-      focusOnSvgBox(s.points, 1.5, 2.75, 115);
-      speakText(buildSpokenInstruction(s, idx));
-    }
+  const handleReplayStep = () => {
+    setStepProgress(0);
+    setIsPaused(false);
+    setIsPlaying(true);
+    setFollowing(true);
+    followingRef.current = true;
+    setReplayNonce((n) => n + 1);
   };
 
-  const swapEndpoints = () => {
-    if (isExpo2) {
-      const prev = expo2Source;
-      setExpo2Source(expo2Dest);
-      setExpo2Dest(prev);
-    } else {
-      const prev = source;
-      setSource(destination);
-      setDestination(prev);
-    }
+  const handleZoneClick = (loc, e) => {
+    e.stopPropagation();
+    if (gestureRef.current.moved) return;
+    setTappedZone(loc);
+    setShowSourceMenu(false);
   };
+
+  const campusPointers = makePointerHandlers(false);
+  const expo2Pointers = makePointerHandlers(true);
 
   return (
-    <section className="wrap page map-page">
-      <div className="pagetitle map-pagetitle">
-        <div>
-          <span className="eyebrow">
-            {isExpo2
-              ? "EXPO AREA 2 · WOMEN ENTERPRISES PAVILION"
-              : "BHARAT FUTURE CITY · SUMMIT WAYFINDER"}
-          </span>
-          <h1>
-            {isExpo2 ? (
-              <>
-                Explore <em>Expo Area 2 booths.</em>
-              </>
-            ) : (
-              <>
-                Navigate the <em>summit effortlessly.</em>
-              </>
-            )}
-          </h1>
-          <p>
-            {isExpo2
-              ? "Indoor stall-by-stall directions across all 67 exhibitors, Food Court & B2B Lounge."
-              : "Smart turn-by-turn directions across Bharat Future City halls, dining zones & pavilions."}
-          </p>
-        </div>
+    <section className="nav-shell" aria-label="Indoor Navigation">
+      {/* Compact top bar: Layer switch + Source pill + Quick Destinations */}
+      <div className="nav-topbar">
+        <div className="nav-topbar-row">
+          <div className="layer-switch" role="tablist" aria-label="Map level">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mapLayer === "campus"}
+              className={mapLayer === "campus" ? "active" : ""}
+              onClick={() => onChangeMapLayer("campus")}
+            >
+              <Compass size={14} /> Campus Map
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mapLayer === "expo2"}
+              className={mapLayer === "expo2" ? "active" : ""}
+              onClick={() => onChangeMapLayer("expo2")}
+            >
+              <Store size={14} /> Women Enterprise (67)
+            </button>
+          </div>
 
-        {/* Mode Switcher: Campus Map <-> Expo 2 Indoor Booth Map */}
-        <div className="mode-switch" role="tablist" aria-label="Map level">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={!isExpo2}
-            className={!isExpo2 ? "active" : ""}
-            onClick={() => setMapMode("campus")}
-          >
-            <Building2 size={15} /> Campus Map
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={isExpo2}
-            className={isExpo2 ? "active" : ""}
-            onClick={() => setMapMode("expo2")}
-          >
-            <Store size={15} /> Expo 2 Stalls
+          <button type="button" className="mini-navi-btn" onClick={onOpenNavi} title="Ask Navi">
+            <HelpCircle size={14} /> Navi
           </button>
         </div>
-      </div>
 
-      {/* Source & Destination Selector Bar */}
-      <div className="planner-bar">
-        <div className="planner-field">
-          <label htmlFor="src-select">FROM</label>
-          <div className="select-wrap">
-            <MapPin size={15} className="pin-src" />
-            {!isExpo2 ? (
-              <select
-                id="src-select"
-                value={source}
-                onChange={(e) => setSource(e.target.value)}
-              >
-                <optgroup label="Main Entrance & Core Spaces">
-                  {coreLocations.map((loc) => (
-                    <option key={loc.id} value={loc.id}>
-                      {loc.name}
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="Attractions, Lounges & Operations">
-                  {extraLocations.map((loc) => (
-                    <option key={loc.id} value={loc.id}>
-                      {loc.name}
-                    </option>
-                  ))}
-                </optgroup>
-              </select>
-            ) : (
-              <select
-                id="src-select"
-                value={expo2Source}
-                onChange={(e) => setExpo2Source(e.target.value)}
-              >
-                <optgroup label="Pavilion Entrances & Zones">
-                  {EXPO2_SPACES.map((sp) => (
-                    <option key={sp.id} value={sp.id}>
-                      {sp.name}
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="Exhibitor Booths (01–67)">
-                  {EXPO2_EXHIBITORS.map((ex) => (
-                    <option key={ex.booth} value={ex.booth}>
-                      Booth {ex.booth} — {ex.company}
-                    </option>
-                  ))}
-                </optgroup>
-              </select>
-            )}
-          </div>
-        </div>
+        {mapLayer === "campus" && (
+          <>
+            {/* Source + Discreet Shortcut toggle + Distance metrics */}
+            <div className="route-strip">
+              <div className="source-picker-wrap">
+                <button
+                  type="button"
+                  className="source-pill"
+                  onClick={() => setShowSourceMenu((s) => !s)}
+                  aria-expanded={showSourceMenu}
+                >
+                  <MapPin size={13} className="pin-green" />
+                  <span>At: <strong>{route.source.shortName}</strong></span>
+                  <ChevronDown size={13} />
+                </button>
+                {showSourceMenu && (
+                  <div className="source-dropdown" role="listbox" aria-label="Select starting point">
+                    <div className="source-dd-head">Where are you right now?</div>
+                    <div className="source-dd-grid">
+                      {SOURCE_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          className={opt.id === source ? "active" : ""}
+                          onClick={() => {
+                            onChangeSource(opt.id);
+                            setShowSourceMenu(false);
+                          }}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
 
-        <button
-          type="button"
-          className="swap-btn"
-          onClick={swapEndpoints}
-          aria-label="Swap starting point and destination"
-          title="Swap"
-        >
-          <ArrowLeftRight size={16} />
-        </button>
+              <span className="route-arrow">→</span>
+              <span className="dest-pill-label" title={route.destination.name}>
+                {route.destination.shortName}
+              </span>
 
-        <div className="planner-field">
-          <label htmlFor="dst-select">TO</label>
-          <div className="select-wrap">
-            <Navigation size={15} className="pin-dst" />
-            {!isExpo2 ? (
-              <select
-                id="dst-select"
-                value={destination}
-                onChange={(e) => setDestination(e.target.value)}
-              >
-                <optgroup label="Core Summit Destinations">
-                  {coreLocations.map((loc) => (
-                    <option key={loc.id} value={loc.id}>
-                      {loc.name}
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="Attractions, Lounges & Operations">
-                  {extraLocations.map((loc) => (
-                    <option key={loc.id} value={loc.id}>
-                      {loc.name}
-                    </option>
-                  ))}
-                </optgroup>
-              </select>
-            ) : (
-              <select
-                id="dst-select"
-                value={expo2Dest}
-                onChange={(e) => setExpo2Dest(e.target.value)}
-              >
-                <optgroup label="Exhibitor Booths (01–67)">
-                  {EXPO2_EXHIBITORS.map((ex) => (
-                    <option key={ex.booth} value={ex.booth}>
-                      Booth {ex.booth} — {ex.company}
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="Pavilion Entrances & Zones">
-                  {EXPO2_SPACES.map((sp) => (
-                    <option key={sp.id} value={sp.id}>
-                      {sp.name}
-                    </option>
-                  ))}
-                </optgroup>
-              </select>
-            )}
-          </div>
-        </div>
-
-        {route && (
-          <div className="planner-metrics">
-            <div>
-              <strong>~{route.totalMeters} metres</strong>
-              <small>{route.walkMinutes} min walk</small>
+              <div className="route-metrics-end">
+                <span className="metric-tag">
+                  ~{route.totalMeters} m · {route.walkMinutes} min
+                </span>
+                {showcaseApplicable && (
+                  <button
+                    type="button"
+                    className={`discreet-mode-pill ${routeMode === "direct" ? "is-direct" : ""}`}
+                    onClick={() => setRouteMode((m) => (m === "showcase" ? "direct" : "showcase"))}
+                    title={
+                      routeMode === "showcase"
+                        ? "Currently taking the inside Expo showcase walk. Tap for direct road."
+                        : "Currently taking direct perimeter road. Tap for inside Expo showcase walk."
+                    }
+                  >
+                    {routeMode === "showcase" ? "Direct road" : "Showcase route"}
+                  </button>
+                )}
+              </div>
             </div>
-            <span className="metric-pill">{route.steps.length} steps</span>
-          </div>
+
+            {/* 1-Tap Quick Destination Chips */}
+            <div className="quick-dest-strip" role="region" aria-label="Quick destinations">
+              {QUICK_DESTINATIONS.filter((q) => q.id !== source).map((q) => (
+                <button
+                  key={q.id}
+                  type="button"
+                  className={`qdest-chip ${destination === q.id ? "active" : ""}`}
+                  onClick={() => onChangeDestination(q.id)}
+                >
+                  {q.label}
+                </button>
+              ))}
+            </div>
+          </>
         )}
       </div>
 
-      {/* Helpful cross-level shortcut banner */}
-      {isExpo2 && (
-        <div className="level-bridge">
-          <span>Need directions from Gate to Expo Area 2 first?</span>
-          <button
-            type="button"
-            onClick={() => {
-              setSource("Gate");
-              setDestination("Expo Area 2");
-              setMapMode("campus");
-            }}
-          >
-            Route Gate → Expo 2 <ArrowRight size={14} />
-          </button>
-        </div>
-      )}
-      {!isExpo2 && destination === "Expo Area 2" && (
-        <div className="level-bridge">
-          <span>Heading to a stall inside Expo Area 2?</span>
-          <button type="button" onClick={() => setMapMode("expo2")}>
-            Open Expo 2 Booth Map <ArrowRight size={14} />
-          </button>
-        </div>
-      )}
-
-      <div className="maplayout">
-        <aside className="sidebar">
-          <div className="search">
-            <Search size={15} />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={isExpo2 ? "Search booth or company..." : "Filter destinations..."}
-            />
-          </div>
-          <div className="sidehead">
-            {isExpo2 ? "EXPO 2 BOOTHS & ZONES" : `QUICK DESTINATIONS · FROM ${source.toUpperCase()}`}
-          </div>
-          <div className="dest-list">
-            {sidebarItems.map((item) => (
-              <button
-                className={`dest ${curDst === item.id ? "chosen" : ""}`}
-                key={item.id}
-                onClick={() => (isExpo2 ? setExpo2Dest(item.id) : setDestination(item.id))}
-              >
-                <span className="booth">{item.code}</span>
-                <span>
-                  <b>{item.title}</b>
-                  <small>{item.sub}</small>
+      {/* CAMPUS VERTICAL MAP + TOP GUIDANCE BANNER */}
+      {mapLayer === "campus" ? (
+        <div className="campus-stage">
+          {/* Google-Maps-Style Top Guidance Banner with Pause / Replay / Restart / Prev / Next */}
+          {activeStep && (
+            <div className={`gmap-top-banner ${isPaused ? "is-paused" : ""}`}>
+              <div className="gmap-banner-main">
+                <span className="gmap-turn-badge" aria-hidden="true">
+                  {stepTurnIcon(activeStep.turn, currentStepIndex === route.steps.length - 1)}
                 </span>
-                <ChevronRight size={15} />
-              </button>
-            ))}
-            {sidebarItems.length === 0 && (
-              <p className="empty">No matching space found.</p>
-            )}
-          </div>
-        </aside>
-
-        {/* Google-Maps-Style Mobile Navigation Card */}
-        <div className="maparea gmaps-shell">
-          {/* Pinned TOP Google-Maps-Style Turn Instruction Banner */}
-          {route && activeStep && (
-            <div className={`gmaps-top-banner ${isAtDestination ? "arrived" : ""}`}>
-              <div className="gmaps-turn-icon">
-                <TurnIcon turn={activeStep.turn} size={22} />
-              </div>
-              <div className="gmaps-banner-body">
-                <div className="gmaps-banner-meta">
-                  <span>
-                    STEP {activeStepIdx + 1} / {route.steps.length}
-                  </span>
-                  <b>~{activeStep.distanceMeters} metres</b>
-                  <small>{Math.round(cam.scale * 100)}% zoom</small>
+                <div className="gmap-banner-text">
+                  <div className="gmap-banner-meta">
+                    <span>
+                      Step {currentStepIndex + 1} of {route.steps.length} · ~{activeStep.distanceMeters} m
+                    </span>
+                    {route.isShowcaseRoute && currentStepIndex === 0 && (
+                      <span className="showcase-tag">Inside Summit Route</span>
+                    )}
+                  </div>
+                  <p className="gmap-instruction">{activeStep.instruction}</p>
+                  {activeStep.landmarkNote && (
+                    <p className="gmap-landmark">{activeStep.landmarkNote}</p>
+                  )}
                 </div>
-                <p className="gmaps-banner-text">{activeStep.instruction}</p>
-                {isAtDestination && (
-                  <p className="gmaps-banner-sub">
-                    You have reached {route.destination.name}.
-                  </p>
-                )}
+                <button
+                  type="button"
+                  className={`gmap-icon-btn ${voiceOn ? "is-on" : ""}`}
+                  onClick={() => setVoiceOn((v) => !v)}
+                  aria-label={voiceOn ? "Mute voice guidance" : "Turn on voice guidance"}
+                  title={voiceOn ? "Voice On" : "Voice Muted"}
+                >
+                  {voiceOn ? <Volume2 size={16} /> : <VolumeX size={16} />}
+                </button>
               </div>
-              <button
-                type="button"
-                className={`gmaps-voice-pill ${voiceEnabled ? "on" : ""}`}
-                onClick={() => {
-                  const next = !voiceEnabled;
-                  setVoiceEnabled(next);
-                  if (!next) stopSpeech();
-                }}
-                aria-label={voiceEnabled ? "Mute voice guidance" : "Unmute voice guidance"}
-                title={voiceEnabled ? "Voice on" : "Voice off"}
-              >
-                {voiceEnabled ? <Volume2 size={18} /> : <VolumeX size={18} />}
-              </button>
+
+              {/* Animated step-pacing progress indicator */}
+              <div className="step-pace-track" aria-hidden="true">
+                <div
+                  className="step-pace-fill"
+                  style={{ width: `${Math.round(stepProgress * 100)}%` }}
+                />
+              </div>
+
+              {/* Clear Top Playback Controls + Pause Subtext */}
+              <div className="gmap-controls-bar">
+                <div className="gmap-ctrl-btns">
+                  <button
+                    type="button"
+                    className="ctrl-btn"
+                    onClick={handlePrevStep}
+                    disabled={currentStepIndex === 0}
+                    title="Previous step"
+                    aria-label="Previous step"
+                  >
+                    <SkipBack size={14} /> <span>Prev</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`ctrl-btn ctrl-primary ${isPaused ? "is-resume" : ""}`}
+                    onClick={handlePauseResume}
+                    title={isPlaying && !isPaused ? "Pause guidance" : "Resume guidance"}
+                  >
+                    {isPlaying && !isPaused ? <Pause size={14} /> : <Play size={14} />}
+                    <span>{isPlaying && !isPaused ? "Pause" : isPaused ? "Resume" : "Play"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="ctrl-btn"
+                    onClick={handleReplayStep}
+                    title="Replay current step"
+                    aria-label="Replay current step"
+                  >
+                    <RotateCw size={14} /> <span>Replay</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="ctrl-btn"
+                    onClick={handleNextStep}
+                    disabled={currentStepIndex >= route.steps.length - 1}
+                    title="Next step"
+                    aria-label="Next step"
+                  >
+                    <span>Next</span> <SkipForward size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    className="ctrl-btn"
+                    onClick={handleRestart}
+                    title="Restart route from start"
+                    aria-label="Restart route"
+                  >
+                    <RotateCcw size={14} /> <span>Restart</span>
+                  </button>
+                </div>
+                <div className="gmap-subhint">
+                  <span>
+                    {isPaused
+                      ? "Paused — explore any block on the map or tap Resume"
+                      : "You can pause anytime to explore nearby halls"}
+                  </span>
+                  <button
+                    type="button"
+                    className="steps-drawer-btn"
+                    onClick={() => setShowAllSteps((s) => !s)}
+                  >
+                    {showAllSteps ? "Hide steps" : `All ${route.steps.length} steps`}
+                  </button>
+                </div>
+              </div>
+
+              {showAllSteps && (
+                <ol className="all-steps-dropdown">
+                  {route.steps.map((st, idx) => (
+                    <li
+                      key={st.index}
+                      className={idx === currentStepIndex ? "is-current" : ""}
+                      onClick={() => {
+                        setCurrentStepIndex(idx);
+                        setStepProgress(0);
+                        setIsPaused(false);
+                        setIsPlaying(true);
+                        setFollowing(true);
+                        followingRef.current = true;
+                        setReplayNonce((n) => n + 1);
+                        setShowAllSteps(false);
+                      }}
+                    >
+                      <span className="st-idx">{idx + 1}</span>
+                      <div>
+                        <strong>{st.instruction}</strong>
+                        {st.landmarkNote && <small>{st.landmarkNote}</small>}
+                      </div>
+                      <span>~{st.distanceMeters} m</span>
+                    </li>
+                  ))}
+                </ol>
+              )}
             </div>
           )}
 
-          {/* Spacious Interactive Pan & Zoom Map Viewport */}
+          {/* Vertical Rotated Map Viewport (Gate at bottom, Expo 3 at top) */}
           <div
             ref={viewportRef}
-            className={`route-map-frame gmap-viewport ${isDragging ? "is-dragging" : ""}`}
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerCancel={handlePointerUp}
+            className="gmap-viewport vertical-viewport"
+            {...campusPointers}
+            onClick={() => {
+              if (!gestureRef.current.moved) {
+                setTappedZone(null);
+                setShowSourceMenu(false);
+              }
+            }}
           >
             <div
-              className={`gmap-canvas ${isDragging ? "no-anim" : ""}`}
+              ref={mediaRef}
+              className={`gmap-media ${smoothTransition ? "is-smooth" : ""}`}
               style={{
-                transform: `translate(${cam.tx}px, ${cam.ty}px) scale(${cam.scale})`
+                transform: `translate(${cam.x}px, ${cam.y}px) scale(${cam.scale})`
               }}
             >
-              <div ref={mediaRef} className="gmap-media-box">
-                <img
-                  className="summitmap"
-                  src={isExpo2 ? "/expo2-floorplan.svg" : "/tgis-floorplan.svg"}
-                  alt={
-                    isExpo2
-                      ? "Telangana Women Enterprises Pavilion Expo 2 booth layout"
-                      : "Telangana Global Summit venue floorplan"
-                  }
-                  draggable={false}
-                />
-                {route && (
-                  <svg
-                    className="route-overlay"
-                    viewBox={`0 0 ${svgW} ${svgH}`}
-                    preserveAspectRatio="none"
-                    role="img"
-                    aria-label={`Route from ${route.source.name} to ${route.destination.name}`}
-                  >
-                    {/* Preview mode: bold always-visible route */}
-                    {!navActive ? (
-                      <>
-                        <path d={route.pathD} className="route-casing" />
-                        <path d={route.pathD} className="route-dotted-main" />
-                      </>
-                    ) : (
-                      <>
-                        {/* Upcoming remaining path stays visible */}
-                        {upcomingPathD && (
-                          <>
-                            <path d={upcomingPathD} className="route-casing-soft" />
-                            <path d={upcomingPathD} className="route-dotted-upcoming" />
-                          </>
-                        )}
-                        {/* Completed path */}
-                        {completedPathD && (
-                          <>
-                            <path d={completedPathD} className="route-casing" />
-                            <path d={completedPathD} className="route-dotted-main" />
-                          </>
-                        )}
-                        {/* Active current step flowing immediately while spoken */}
-                        {activeStep && (
-                          <>
-                            <path d={activeStep.segmentD} className="route-step-halo" />
-                            <path
-                              key={`step-flow-${activeStepIdx}-${repeatPulseKey}`}
-                              d={activeStep.segmentD}
-                              className="route-step-active"
-                            />
-                            <circle
-                              key={`step-beacon-${activeStepIdx}-${repeatPulseKey}`}
-                              cx={activeStep.toPt.x}
-                              cy={activeStep.toPt.y}
-                              r="9"
-                              className="step-beacon"
-                            />
-                          </>
-                        )}
-                      </>
-                    )}
+              <svg
+                className="vertical-map-svg"
+                viewBox={`0 0 ${V_WIDTH} ${V_HEIGHT}`}
+                role="img"
+                aria-label="Telangana Global Summit Vertical Venue Map"
+              >
+                <defs>
+                  <filter id="routeGlow" x="-20%" y="-20%" width="140%" height="140%">
+                    <feDropShadow dx="0" dy="1" stdDeviation="2.5" floodColor="#0059ff" floodOpacity="0.35" />
+                  </filter>
+                </defs>
 
-                    {/* Source Marker */}
-                    <g transform={`translate(${route.source.x}, ${route.source.y})`}>
-                      <circle r="11" className="pin-ring-src" />
-                      <circle r="6.5" className="pin-dot-src" />
-                    </g>
+                {/* Rotate landscape map -90° so Gate (left side) becomes Bottom */}
+                <g transform={`translate(0, ${V_HEIGHT}) rotate(-90)`}>
+                  <image
+                    href="/tgis-floorplan.svg"
+                    x="0"
+                    y="0"
+                    width={MAP_WIDTH}
+                    height={MAP_HEIGHT}
+                  />
 
-                    {/* Destination Marker + Arrival Confetti Burst */}
-                    <g transform={`translate(${route.destination.x}, ${route.destination.y})`}>
-                      {isAtDestination && (
-                        <g
-                          key={`confetti-${curSrc}-${curDst}-${activeStepIdx}-${repeatPulseKey}`}
-                          className="confetti-burst"
-                        >
-                          {CONFETTI_PARTICLES.map((p, idx) =>
-                            p.shape === "rect" ? (
-                              <rect
-                                key={idx}
-                                x="-3"
-                                y="-4.5"
-                                width="6"
-                                height="9"
-                                rx="1.4"
-                                fill={p.color}
-                                className="confetti-piece"
-                                style={{
-                                  "--cx": `${p.tx}px`,
-                                  "--cy": `${p.ty}px`,
-                                  "--cr": `${p.rot}deg`
-                                }}
-                              />
-                            ) : (
-                              <circle
-                                key={idx}
-                                r="3.6"
-                                fill={p.color}
-                                className="confetti-piece"
-                                style={{
-                                  "--cx": `${p.tx}px`,
-                                  "--cy": `${p.ty}px`,
-                                  "--cr": `${p.rot}deg`
-                                }}
-                              />
-                            )
-                          )}
-                        </g>
-                      )}
-                      <circle r="14" className="pin-pulse-dst" />
-                      <circle r="7.5" className="pin-dot-dst" />
+                  {/* Clickable Building Block Hitboxes */}
+                  {VENUE_LOCATIONS.map((loc) => {
+                    if (!loc.box) return null;
+                    const isSrc = loc.id === source;
+                    const isDst = loc.id === destination;
+                    const isTapped = tappedZone?.id === loc.id;
+                    return (
+                      <rect
+                        key={loc.id}
+                        x={loc.box.x}
+                        y={loc.box.y}
+                        width={loc.box.w}
+                        height={loc.box.h}
+                        rx="6"
+                        className={`map-hitbox ${isSrc ? "is-src" : ""} ${isDst ? "is-dst" : ""} ${
+                          isTapped ? "is-tapped" : ""
+                        }`}
+                        onClick={(e) => handleZoneClick(loc, e)}
+                      >
+                        <title>{loc.name} — Tap to navigate or set as start</title>
+                      </rect>
+                    );
+                  })}
+
+                  {/* Always-visible route path (no SVG mask so Android Chrome always renders it) */}
+                  {route.pathD && (
+                    <g filter="url(#routeGlow)" pointerEvents="none">
+                      <path
+                        d={route.pathD}
+                        fill="none"
+                        stroke="#ffffff"
+                        strokeWidth="12"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeOpacity="0.92"
+                      />
+                      <path
+                        d={route.pathD}
+                        fill="none"
+                        stroke="#0059ff"
+                        strokeWidth="6.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeDasharray="1.5 11.5"
+                      />
                     </g>
-                  </svg>
-                )}
-              </div>
+                  )}
+
+                  {/* Active Step Highlight & Animated Dot */}
+                  {activeStep?.segmentD && (
+                    <g pointerEvents="none">
+                      <path
+                        d={activeStep.segmentD}
+                        fill="none"
+                        stroke="#02a6fd"
+                        strokeWidth="7.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeOpacity="0.45"
+                      />
+                      <circle cx={movingDotPt.x} cy={movingDotPt.y} r="13" fill="#02a6fd" fillOpacity="0.28">
+                        <animate attributeName="r" values="10;18;10" dur="1.4s" repeatCount="indefinite" />
+                      </circle>
+                      <circle
+                        cx={movingDotPt.x}
+                        cy={movingDotPt.y}
+                        r="7"
+                        fill="#0059ff"
+                        stroke="#ffffff"
+                        strokeWidth="3"
+                      />
+                    </g>
+                  )}
+
+                  {/* Source (Green) & Destination (Coral) Pins */}
+                  {route.points?.length > 0 && (
+                    <g pointerEvents="none">
+                      <circle
+                        cx={route.points[0].x}
+                        cy={route.points[0].y}
+                        r="9"
+                        fill="#16a34a"
+                        stroke="#ffffff"
+                        strokeWidth="3"
+                      />
+                      <circle
+                        cx={route.points[route.points.length - 1].x}
+                        cy={route.points[route.points.length - 1].y}
+                        r="11"
+                        fill="#e11d48"
+                        stroke="#ffffff"
+                        strokeWidth="3"
+                      />
+                    </g>
+                  )}
+                </g>
+              </svg>
             </div>
 
-            {/* Live status pill */}
-            <div className="route-live">
-              <span
-                className={`route-live-dot ${
-                  isAtDestination ? "arrived" : navActive && !isPaused ? "pulsing" : ""
-                }`}
-              />
-              <span>
-                {!navActive
-                  ? "ROUTE READY"
-                  : isAtDestination
-                  ? `ARRIVED`
-                  : isPaused
-                  ? `PAUSED`
-                  : `LIVE GUIDANCE`}
-              </span>
-            </div>
-
-            {/* Map Zoom & Recenter HUD */}
-            <div className="map-hud-controls">
+            {/* Bottom-right floating Zoom / Follow controls */}
+            <div
+              className="map-float-tools"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
+            >
               <button
                 type="button"
-                onClick={() => zoomBy(1.3)}
-                title="Zoom in"
+                onClick={() => adjustZoom(false, 1.32)}
                 aria-label="Zoom in"
+                title="Zoom in"
               >
                 <Plus size={17} />
               </button>
               <button
                 type="button"
-                onClick={() => zoomBy(1 / 1.3)}
-                title="Zoom out"
+                onClick={() => adjustZoom(false, 0.76)}
                 aria-label="Zoom out"
+                title="Zoom out"
               >
                 <Minus size={17} />
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setFollow(false);
-                  fitFullRoute();
-                }}
-                title="Fit full route"
+                onClick={resetCampusOverview}
                 aria-label="Fit full route"
+                title="Fit full route"
               >
-                <Maximize2 size={15} />
+                <Maximize2 size={16} />
               </button>
               <button
                 type="button"
-                onClick={resetZoom}
-                title="Reset view"
-                aria-label="Reset view"
-              >
-                <RotateCcw size={15} />
-              </button>
-              <button
-                type="button"
-                className={followCamera ? "hud-on" : ""}
+                className={following ? "is-active" : ""}
                 onClick={() => {
-                  const next = !followCamera;
-                  setFollow(next);
-                  if (next && navActive && activeStep) {
-                    focusOnSvgBox(activeStep.points, 1.45, 2.75, 115);
+                  setFollowing(true);
+                  followingRef.current = true;
+                  if (activeStep?.points?.length) {
+                    focusCampusPoints(activeStep.points, false, 2.55);
                   }
                 }}
-                title="Auto-follow active step"
-                aria-label="Toggle auto-follow camera"
+                aria-label="Follow current step"
+                title="Follow current step"
               >
-                <LocateFixed size={15} />
+                <LocateFixed size={16} />
               </button>
             </div>
+
+            {/* Orientation Tag */}
+            <div className="orientation-chip" aria-hidden="true">
+              Gate at bottom · Expo 3 at top · Tap any block
+            </div>
+
+            {/* Tapped Map Block Floating Action Card */}
+            {tappedZone && (
+              <div
+                className="block-action-pop"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="block-pop-head">
+                  <div>
+                    <small>{tappedZone.category}</small>
+                    <strong>{tappedZone.name}</strong>
+                  </div>
+                  <button
+                    type="button"
+                    className="pop-close-x"
+                    onClick={() => setTappedZone(null)}
+                    aria-label="Close block menu"
+                  >
+                    <X size={15} />
+                  </button>
+                </div>
+                <div className="block-pop-actions">
+                  <button
+                    type="button"
+                    className="pop-btn-primary"
+                    onClick={() => {
+                      onChangeDestination(tappedZone.id);
+                      setTappedZone(null);
+                    }}
+                  >
+                    <Navigation size={14} /> Navigate here
+                  </button>
+                  <button
+                    type="button"
+                    className="pop-btn-secondary"
+                    onClick={() => {
+                      onChangeSource(tappedZone.id);
+                      setTappedZone(null);
+                    }}
+                  >
+                    <MapPin size={14} /> I'm here
+                  </button>
+                  {tappedZone.id === "Women Enterprise Pavilion" && (
+                    <button
+                      type="button"
+                      className="pop-btn-outline"
+                      onClick={() => {
+                        setTappedZone(null);
+                        onChangeMapLayer("expo2");
+                      }}
+                    >
+                      <Store size={14} /> Open 67 Stalls
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Arrival Toast + Confetti */}
+            {arrivalConfetti && (
+              <div className="arrival-toast" role="status">
+                <Sparkles size={16} />
+                <span>Arrived at <strong>{route.destination.name}</strong></span>
+                {route.destination.id === "Women Enterprise Pavilion" && (
+                  <button type="button" onClick={() => onChangeMapLayer("expo2")}>
+                    Explore 67 Stalls →
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
+        /* WOMEN ENTERPRISE PAVILION (EXPO 2): CLICKABLE 67 COMPANY STALLS VIEW */
+        <div className="expo2-stage">
+          <div className="expo2-bar">
+            <div className="expo2-search-box">
+              <Search size={15} />
+              <input
+                type="text"
+                value={boothFilter}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setBoothFilter(val);
+                  if (!val.trim()) setSelectedSpaceNote(null);
+                }}
+                placeholder="Search company, booth 01–67, or Zero30..."
+                aria-label="Search Expo 2 stalls"
+              />
+              {boothFilter && (
+                <button type="button" onClick={() => setBoothFilter("")} aria-label="Clear search">
+                  <X size={14} />
+                </button>
+              )}
+            </div>
+            <button
+              type="button"
+              className="expo2-booth28-pill"
+              onClick={() => onSelectBooth("28")}
+            >
+              Booth 28 · NavAIgator
+            </button>
           </div>
 
-          {/* Slim Icon-Only Playback Controls Bar */}
-          {route && (
-            <div className="icon-playback-bar">
-              <button
-                type="button"
-                className="primary icon-play-btn"
-                onClick={handleStartOrTogglePause}
-                aria-label={!navActive ? "Start guidance" : isPaused ? "Resume" : "Pause"}
-                title={!navActive ? "Start guidance" : isPaused ? "Resume" : "Pause"}
-              >
-                {!navActive || isPaused ? <Play size={18} /> : <Pause size={18} />}
-                <span>{!navActive ? "Start" : isPaused ? "Resume" : "Pause"}</span>
-              </button>
-
-              <div className="icon-actions-group">
-                <button
-                  type="button"
-                  className="icon-ctrl"
-                  onClick={handlePrevStep}
-                  disabled={!navActive || activeStepIdx <= 0}
-                  aria-label="Previous step"
-                  title="Previous step"
-                >
-                  <SkipBack size={18} />
-                </button>
-                <button
-                  type="button"
-                  className="icon-ctrl"
-                  onClick={handleRepeat}
-                  aria-label="Repeat instruction"
-                  title="Repeat instruction"
-                >
-                  <RotateCw size={18} />
-                </button>
-                <button
-                  type="button"
-                  className="icon-ctrl"
-                  onClick={handleNextStep}
-                  disabled={navActive && activeStepIdx >= route.steps.length - 1}
-                  aria-label="Next step"
-                  title="Next step"
-                >
-                  <SkipForward size={18} />
-                </button>
-                <button
-                  type="button"
-                  className="icon-ctrl"
-                  onClick={handleRestart}
-                  aria-label="Restart route"
-                  title="Restart route"
-                >
-                  <RotateCcw size={18} />
-                </button>
-              </div>
-
-              <button
-                type="button"
-                className="steps-toggle-btn"
-                onClick={() => setShowAllSteps(!showAllSteps)}
-                aria-expanded={showAllSteps}
-              >
-                <span>Steps ({route.steps.length})</span>
-                {showAllSteps ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-              </button>
+          {normalizedFilter && (
+            <div className="expo2-match-strip">
+              {matchingStalls.length > 0 ? (
+                matchingStalls.slice(0, 6).map((m) => (
+                  <button
+                    key={m.booth}
+                    type="button"
+                    className={`match-chip ${focusedBooth === m.booth ? "active" : ""}`}
+                    onClick={() => onSelectBooth(m.booth)}
+                  >
+                    <strong>#{m.booth}</strong> {m.company}
+                  </button>
+                ))
+              ) : (
+                <span className="no-match-hint">No stall matched &ldquo;{boothFilter}&rdquo;</span>
+              )}
             </div>
           )}
 
-          {/* Collapsible Step-by-Step List */}
-          {route && showAllSteps && (
-            <ol className="steps-list">
-              {route.steps.map((s, idx) => {
-                const isCurrent = idx === activeStepIdx && navActive;
-                const isDone = navActive && idx < activeStepIdx;
-                return (
-                  <li
-                    key={`${s.road}-${idx}`}
-                    className={`${isCurrent ? "step-current" : ""} ${isDone ? "step-done" : ""}`}
+          <div className="expo2-subbar">
+            <span>Tap any stall (01–67) to view company details · Provisional allotment</span>
+          </div>
+
+          <div
+            ref={expo2ViewportRef}
+            className="gmap-viewport expo2-viewport"
+            {...expo2Pointers}
+            onClick={() => {
+              if (!gestureRef.current.moved) {
+                setSelectedSpaceNote(null);
+              }
+            }}
+          >
+            <div
+              ref={expo2MediaRef}
+              className="gmap-media is-expo2"
+              style={{
+                transform: `translate(${expo2Cam.x}px, ${expo2Cam.y}px) scale(${expo2Cam.scale})`
+              }}
+            >
+              <svg
+                className="expo2-svg"
+                viewBox={`0 0 ${EXPO2_WIDTH} ${EXPO2_HEIGHT}`}
+                role="img"
+                aria-label="Women Enterprise Pavilion Floorplan with 67 Clickable Stalls"
+              >
+                <image
+                  href="/expo2-floorplan.svg"
+                  x="0"
+                  y="0"
+                  width={EXPO2_WIDTH}
+                  height={EXPO2_HEIGHT}
+                />
+
+                {/* Key Pavilion Zone Clickable Markers */}
+                {EXPO2_SPACES.map((sp) => (
+                  <g
+                    key={sp.id}
+                    className="expo2-space-hit"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (gestureRef.current.moved) return;
+                      onSelectBooth(null);
+                      setSelectedSpaceNote(sp);
+                    }}
                   >
-                    <button type="button" onClick={() => handleSelectStep(idx)}>
-                      <span className="step-num">
-                        {isDone ? <CheckCircle2 size={14} /> : idx + 1}
-                      </span>
-                      <span className="step-copy">
-                        <strong>{s.instruction}</strong>
-                        <small>{s.landmarkNote}</small>
-                      </span>
-                      <span className="step-dist">~{s.distanceMeters} metres</span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
-          )}
+                    <circle cx={sp.x} cy={sp.y} r="13" fill="#0059ff" fillOpacity="0.16" stroke="#0059ff" strokeWidth="1.5" />
+                    <circle cx={sp.x} cy={sp.y} r="5" fill="#0059ff" />
+                  </g>
+                ))}
+
+                {/* 67 Clickable Stalls Showing Company Names */}
+                {EXPO2_STALL_BOXES.map((stall) => {
+                  const ex = exhibitorByBooth[stall.booth];
+                  if (!ex) return null;
+                  const isMatch =
+                    !normalizedFilter ||
+                    ex.booth.includes(normalizedFilter) ||
+                    ex.company.toLowerCase().includes(normalizedFilter) ||
+                    ex.sector.toLowerCase().includes(normalizedFilter) ||
+                    ex.group.toLowerCase().includes(normalizedFilter);
+                  const isSelected = focusedBooth === stall.booth;
+                  const isNav = stall.booth === "28";
+                  const theme = GROUP_FILL[ex.group] || GROUP_FILL.SERP;
+                  const lines = wrapCompanyLines(ex.company, 11, 3);
+
+                  return (
+                    <g
+                      key={stall.booth}
+                      className={`expo2-stall-group ${isSelected ? "is-selected" : ""}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (gestureRef.current.moved) return;
+                        setSelectedSpaceNote(null);
+                        onSelectBooth(stall.booth);
+                      }}
+                    >
+                      <rect
+                        x={stall.x + 1.4}
+                        y={stall.y + 1.4}
+                        width={stall.w - 2.8}
+                        height={stall.h - 2.8}
+                        rx="2"
+                        fill={
+                          isSelected
+                            ? "#0059ff"
+                            : isNav
+                              ? "#dbeafe"
+                              : isMatch
+                                ? theme.fill
+                                : "#f8fafc"
+                        }
+                        fillOpacity={1}
+                        stroke={
+                          isSelected
+                            ? "#0f294a"
+                            : isNav && isMatch
+                              ? "#0059ff"
+                              : isMatch
+                                ? theme.stroke
+                                : "#cbd5e1"
+                        }
+                        strokeWidth={isSelected || (isNav && isMatch) ? "1.6" : "0.8"}
+                      />
+                      <text
+                        x={stall.x + 3.4}
+                        y={stall.y + 7.2}
+                        fontSize="5.1"
+                        fontWeight="800"
+                        fill={isSelected ? "#ffffff" : isMatch ? "#0059ff" : "#94a3b8"}
+                      >
+                        {stall.booth}
+                      </text>
+                      {isNav && !isSelected && (
+                        <circle cx={stall.x + stall.w - 5.5} cy={stall.y + 5.5} r="2.1" fill="#0059ff" />
+                      )}
+                      {lines.map((ln, idx) => (
+                        <text
+                          key={idx}
+                          x={stall.cx}
+                          y={stall.y + 15.6 + idx * 6.4}
+                          textAnchor="middle"
+                          fontSize="4.5"
+                          fontWeight={isNav ? "800" : "700"}
+                          fill={isSelected ? "#ffffff" : isMatch ? "#0f294a" : "#94a3b8"}
+                        >
+                          {ln}
+                        </text>
+                      ))}
+                    </g>
+                  );
+                })}
+              </svg>
+            </div>
+
+            <div
+              className="map-float-tools"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button type="button" onClick={() => adjustZoom(true, 1.32)} aria-label="Zoom in">
+                <Plus size={17} />
+              </button>
+              <button type="button" onClick={() => adjustZoom(true, 0.76)} aria-label="Zoom out">
+                <Minus size={17} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setExpo2Cam({ scale: 1, x: 0, y: 0 })}
+                aria-label="Reset zoom"
+                title="Reset zoom"
+              >
+                <Maximize2 size={16} />
+              </button>
+            </div>
+
+            {/* Company Detail Floating Card */}
+            {selectedExhibitor && (
+              <div
+                className="company-sheet"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => e.stopPropagation()}
+                role="dialog"
+                aria-label="Exhibitor details"
+              >
+                <div className="company-sheet-head">
+                  <div className="company-badge-row">
+                    {selectedExhibitor.booth === "28" && (
+                      <img src="/navaigator-logo.png" alt="NavAIgator" className="company-logo-mini" />
+                    )}
+                    <span className="stall-num-badge">Booth {selectedExhibitor.booth}</span>
+                    <span className="group-pill">{selectedExhibitor.group}</span>
+                    <span className="prov-pill">Provisional</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="pop-close-x"
+                    onClick={() => onSelectBooth(null)}
+                    aria-label="Close stall details"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+                <h3>{selectedExhibitor.company}</h3>
+                <p className="company-sector">{selectedExhibitor.sector} · Women Enterprise Pavilion (Expo 2)</p>
+                {selectedExhibitor.description && (
+                  <p className="company-desc">{selectedExhibitor.description}</p>
+                )}
+                <div className="company-sheet-actions">
+                  <button
+                    type="button"
+                    className="pop-btn-primary"
+                    onClick={() => {
+                      onChangeSource("Gate");
+                      onChangeDestination("Women Enterprise Pavilion");
+                      onChangeMapLayer("campus");
+                    }}
+                  >
+                    <Navigation size={14} /> Route from Gate to Pavilion
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Key Pavilion Zone Sheet */}
+            {selectedSpaceNote && !selectedExhibitor && (
+              <div
+                className="company-sheet is-compact"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="company-sheet-head">
+                  <span className="group-pill">{selectedSpaceNote.kind}</span>
+                  <button
+                    type="button"
+                    className="pop-close-x"
+                    onClick={() => setSelectedSpaceNote(null)}
+                    aria-label="Close space info"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+                <h3>{selectedSpaceNote.name}</h3>
+                <p className="company-sector">{selectedSpaceNote.note}</p>
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </section>
   );
 }
