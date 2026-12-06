@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUp,
-  ChevronDown,
   Compass,
   CornerUpLeft,
   CornerUpRight,
@@ -12,6 +11,7 @@ import {
   LocateFixed,
   MapPin,
   Maximize2,
+  MessageSquareHeart,
   Minus,
   Navigation,
   Pause,
@@ -43,30 +43,72 @@ import {
   EXPO2_WIDTH
 } from "./expo2Graph";
 import { EXPO2_EXHIBITORS } from "./summitData";
+import ConfettiBurst from "./ConfettiBurst";
 
 const V_WIDTH = MAP_HEIGHT; // 842.25 after -90° rotation
 const V_HEIGHT = MAP_WIDTH; // 1190.25 after -90° rotation
 
-const QUICK_DESTINATIONS = [
-  { id: "Women Enterprise Pavilion", label: "Women Enterprise" },
-  { id: "Expo Area 1", label: "Expo 1" },
-  { id: "Expo Area 3", label: "Expo 3" },
-  { id: "Expo Area 4", label: "Expo 4" },
-  { id: "Expo Area 5", label: "Expo 5" },
-  { id: "Expo Area 6", label: "Expo 6" },
-  { id: "Inaugural Hall", label: "Inaugural" },
-  { id: "Telangana Pavilion", label: "Telangana" },
-  { id: "AVGC Food Court", label: "Food Court" },
-  { id: "General Dining – 1", label: "Dining 1" },
-  { id: "Bathukamma", label: "Bathukamma" },
-  { id: "Stage Area", label: "Stage Area" },
-  { id: "Tribal", label: "Tribal" }
+const LOCATION_OPTIONS = VENUE_LOCATIONS.map((loc) => ({
+  id: loc.id,
+  label: loc.id === "Women Enterprise Pavilion" ? "Expo Area 2" : loc.name,
+  shortLabel: loc.id === "Women Enterprise Pavilion" ? "Expo Area 2" : loc.shortName
+}));
+
+const QUICK_EXPO_AREAS = [
+  { id: "Expo Area 1", label: "Expo Area 1" },
+  { id: "Women Enterprise Pavilion", label: "Expo Area 2" },
+  { id: "Expo Area 3", label: "Expo Area 3" },
+  { id: "Expo Area 4", label: "Expo Area 4" },
+  { id: "Expo Area 5", label: "Expo Area 5" },
+  { id: "Expo Area 6", label: "Expo Area 6" }
 ];
 
-const SOURCE_OPTIONS = VENUE_LOCATIONS.map((loc) => ({
-  id: loc.id,
-  label: loc.shortName
-}));
+function formatSimpleStep(step, isFirst, isLast, sourceName, destName) {
+  if (!step) return { displayText: "", speechText: "", subNote: "" };
+  const m = step.distanceMeters;
+  if (m === 0) {
+    const txt = `You are already at ${destName}.`;
+    return { displayText: txt, speechText: txt, subNote: "" };
+  }
+
+  const turnWord =
+    step.turn === "left"
+      ? "Turn left"
+      : step.turn === "right"
+        ? "Turn right"
+        : step.turn === "back"
+          ? "Turn around"
+          : "Go straight";
+
+  let displayText = "";
+  let speechText = "";
+
+  if (isFirst && isLast) {
+    displayText = `Walk ${m} m straight to ${destName}.`;
+    speechText = `Walk ${m} metres straight to ${destName}.`;
+  } else if (isFirst) {
+    displayText = `Start at ${sourceName}. Walk ${m} m straight.`;
+    speechText = `Start at ${sourceName}. Walk ${m} metres straight.`;
+  } else if (isLast) {
+    displayText = `${turnWord}, walk ${m} m to ${destName}.`;
+    speechText = `${turnWord}, walk ${m} metres to ${destName}.`;
+  } else if (step.road?.includes("Tunnel")) {
+    displayText = `${turnWord}, walk ${m} m through tunnel.`;
+    speechText = `${turnWord}, walk ${m} metres through the tunnel.`;
+  } else if (step.road?.includes("Hanger Area")) {
+    displayText = `${turnWord}, walk ${m} m through Hanger Area.`;
+    speechText = `${turnWord}, walk ${m} metres through Hanger Area.`;
+  } else {
+    displayText = `${turnWord}, walk ${m} m.`;
+    speechText = `${turnWord}, walk ${m} metres.`;
+  }
+
+  return {
+    displayText,
+    speechText,
+    subNote: step.landmarkNote || ""
+  };
+}
 
 const SHOWCASE_SOURCES = new Set(["Gate", "Registration", "Admin Block"]);
 
@@ -169,6 +211,8 @@ export default function VenueMapView({
   routeActive = false,
   facilityTarget = null,
   onChangeSource,
+  onSelectDestination,
+  onStartNavigation,
   onChangeDestination,
   onSelectFacility,
   onClearRoute,
@@ -176,7 +220,8 @@ export default function VenueMapView({
   onChangeMapLayer,
   focusedBooth,
   onSelectBooth,
-  onOpenNavi
+  onOpenNavi,
+  onOpenFeedback
 }) {
   const [routeMode, setRouteMode] = useState("showcase");
   const [isPlaying, setIsPlaying] = useState(true);
@@ -187,10 +232,10 @@ export default function VenueMapView({
   const [replayNonce, setReplayNonce] = useState(0);
   const [following, setFollowing] = useState(true);
   const [showAllSteps, setShowAllSteps] = useState(false);
-  const [showSourceMenu, setShowSourceMenu] = useState(false);
   const [tappedZone, setTappedZone] = useState(null);
   const [statusPrompt, setStatusPrompt] = useState("");
   const [arrivalConfetti, setArrivalConfetti] = useState(false);
+  const [arrivalModalOpen, setArrivalModalOpen] = useState(false);
 
   const [boothFilter, setBoothFilter] = useState("");
   const [selectedSpaceNote, setSelectedSpaceNote] = useState(null);
@@ -216,6 +261,7 @@ export default function VenueMapView({
   followingRef.current = following;
 
   const camAnimRef = useRef(null);
+  const isCamAnimatingRef = useRef(false);
   const pointersRef = useRef(new Map());
   const gestureRef = useRef({
     dragging: false,
@@ -261,7 +307,7 @@ export default function VenueMapView({
 
   const showcaseApplicable = !facilityTarget && SHOWCASE_SOURCES.has(source);
 
-  // Measure viewports cleanly for crisp aspect-ratio viewBox math
+  // Measure viewports cleanly (with ResizeObserver) for crisp aspect-ratio viewBox math
   useEffect(() => {
     const measure = () => {
       if (viewportRef.current) {
@@ -279,7 +325,16 @@ export default function VenueMapView({
     };
     measure();
     window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
+    let ro = null;
+    if (typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(measure);
+      if (viewportRef.current) ro.observe(viewportRef.current);
+      if (expo2ViewportRef.current) ro.observe(expo2ViewportRef.current);
+    }
+    return () => {
+      window.removeEventListener("resize", measure);
+      ro?.disconnect();
+    };
   }, [mapLayer, routeActive, tappedZone]);
 
   const campusVb = useMemo(
@@ -298,6 +353,7 @@ export default function VenueMapView({
     let startCam = null;
     const duration = 360;
     const startAt = performance.now();
+    isCamAnimatingRef.current = true;
 
     const step = (now) => {
       const t = clamp((now - startAt) / duration, 0, 1);
@@ -312,13 +368,15 @@ export default function VenueMapView({
       });
       if (t < 1) {
         camAnimRef.current = requestAnimationFrame(step);
+      } else {
+        isCamAnimatingRef.current = false;
       }
     };
     camAnimRef.current = requestAnimationFrame(step);
   }, []);
 
   const focusCampusPoints = useCallback(
-    (origPts, maxZoom = 2.6, instant = false) => {
+    (origPts, maxZoom = 3.8, instant = false) => {
       if (!origPts || origPts.length === 0) return;
       const vPts = origPts.map(toVertical);
       let minX = Infinity;
@@ -331,8 +389,8 @@ export default function VenueMapView({
         if (p.x > maxX) maxX = p.x;
         if (p.y > maxY) maxY = p.y;
       }
-      const spanX = Math.max(120, maxX - minX + 160);
-      const spanY = Math.max(150, maxY - minY + 190);
+      const spanX = Math.max(120, maxX - minX + 120);
+      const spanY = Math.max(150, maxY - minY + 150);
       const fitZ = clamp(
         Math.min(campusVb.baseW / spanX, campusVb.baseH / spanY),
         1,
@@ -349,15 +407,55 @@ export default function VenueMapView({
     [campusVb.baseW, campusVb.baseH, animateCameraTo]
   );
 
-  // Reset guidance when a new route activates
+  // Zoom closely onto the active navigation step and pan along the path
+  const focusNavigationStep = useCallback(
+    (stepPts) => {
+      if (!stepPts || stepPts.length === 0) return;
+      const vPts = stepPts.map(toVertical);
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      for (const p of vPts) {
+        if (p.x < minX) minX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y > maxY) maxY = p.y;
+      }
+      const spanX = maxX - minX;
+      const spanY = maxY - minY;
+      // Zoom in tight enough to read buildings & the route clearly on both mobile & desktop
+      const navZoom = clamp(
+        Math.min(campusVb.baseW / 260, campusVb.baseH / 340),
+        2.7,
+        4.2
+      );
+      const focusPt =
+        spanX < 170 && spanY < 210
+          ? { x: (minX + maxX) / 2, y: (minY + maxY) / 2 }
+          : toVertical(interpolatePolyline(stepPts, stepPts.length > 1 ? 0.14 : 0));
+
+      animateCameraTo(false, {
+        zoom: navZoom,
+        cx: clamp(focusPt.x, V_WIDTH * 0.05, V_WIDTH * 0.95),
+        cy: clamp(focusPt.y, V_HEIGHT * 0.05, V_HEIGHT * 0.95)
+      });
+    },
+    [campusVb.baseW, campusVb.baseH, animateCameraTo]
+  );
+
+  // Reset guidance when a new route activates (or reset zoom when exiting)
   useEffect(() => {
     if (!routeActive) {
       if (typeof window !== "undefined" && window.speechSynthesis) {
         window.speechSynthesis.cancel();
       }
       setArrivalConfetti(false);
+      setArrivalModalOpen(false);
       setStepProgress(0);
       setCurrentStepIndex(0);
+      setShowAllSteps(false);
+      animateCameraTo(false, { zoom: 1, cx: V_WIDTH / 2, cy: V_HEIGHT / 2 });
       return;
     }
     setCurrentStepIndex(0);
@@ -368,23 +466,72 @@ export default function VenueMapView({
     followingRef.current = true;
     setTappedZone(null);
     setArrivalConfetti(false);
+    setArrivalModalOpen(false);
     setReplayNonce((n) => n + 1);
-  }, [routeActive, source, destination, facilityTarget, routeMode]);
+  }, [routeActive, source, destination, facilityTarget, routeMode, animateCameraTo]);
 
-  // Follow active step smoothly when route is active
+  // Re-engage auto-follow pan/zoom whenever advancing to the next instruction
+  useEffect(() => {
+    if (mapLayer !== "campus" || !routeActive || !route) return;
+    setFollowing(true);
+    followingRef.current = true;
+  }, [mapLayer, routeActive, currentStepIndex, route]);
+
+  // Step-by-step zoom & pan when route is active
   useEffect(() => {
     if (mapLayer !== "campus" || !routeActive || !route) return;
     if (!followingRef.current) return;
     const t = setTimeout(() => {
       if (!followingRef.current) return;
       if (activeStep?.points?.length) {
-        focusCampusPoints(activeStep.points, 2.45);
+        focusNavigationStep(activeStep.points);
       } else if (route.points?.length) {
-        focusCampusPoints(route.points, 1.9);
+        focusCampusPoints(route.points, 2.8);
       }
-    }, 50);
+    }, 60);
     return () => clearTimeout(t);
-  }, [mapLayer, routeActive, currentStepIndex, route, activeStep, focusCampusPoints]);
+  }, [mapLayer, routeActive, currentStepIndex, route, activeStep, focusNavigationStep, focusCampusPoints]);
+
+  // Continuously pan camera smoothly along the route line as the moving dot walks
+  useEffect(() => {
+    if (
+      mapLayer !== "campus" ||
+      !routeActive ||
+      !isPlaying ||
+      isPaused ||
+      !followingRef.current ||
+      isCamAnimatingRef.current ||
+      stepProgress <= 0 ||
+      activePts.length < 2
+    ) {
+      return;
+    }
+    const lookPt = interpolatePolyline(activePts, Math.min(1, stepProgress + 0.1));
+    const vPt = toVertical(lookPt);
+    const targetCx = clamp(vPt.x, V_WIDTH * 0.05, V_WIDTH * 0.95);
+    const targetCy = clamp(vPt.y, V_HEIGHT * 0.05, V_HEIGHT * 0.95);
+    setCampusCam((prev) => {
+      const dx = targetCx - prev.cx;
+      const dy = targetCy - prev.cy;
+      if (Math.hypot(dx, dy) < 0.3) return prev;
+      return {
+        ...prev,
+        cx: prev.cx + dx * 0.16,
+        cy: prev.cy + dy * 0.16
+      };
+    });
+  }, [mapLayer, routeActive, isPlaying, isPaused, stepProgress, activePts]);
+
+  const activeSimpleStep = useMemo(() => {
+    if (!route || !activeStep) return null;
+    return formatSimpleStep(
+      activeStep,
+      currentStepIndex === 0,
+      currentStepIndex >= route.steps.length - 1,
+      route.source.name,
+      route.destination.name
+    );
+  }, [route, activeStep, currentStepIndex]);
 
   // Uncut Voice + Walking Pause Auto-Advance
   useEffect(() => {
@@ -407,7 +554,8 @@ export default function VenueMapView({
 
     let cancelled = false;
     const isLastStep = currentStepIndex >= route.steps.length - 1;
-    const dwellMs = isLastStep ? 2400 : 2500;
+    const stepDistM = activeStep.distanceMeters || 20;
+    const dwellMs = clamp(Math.round(1900 + stepDistM * 36), 2400, 12000);
 
     const startWalkProgress = () => {
       if (cancelled) return;
@@ -420,6 +568,7 @@ export default function VenueMapView({
           stepAnimRafRef.current = requestAnimationFrame(tick);
         } else if (isLastStep) {
           setArrivalConfetti(true);
+          setArrivalModalOpen(true);
           setIsPlaying(false);
         } else {
           setStepProgress(0);
@@ -429,8 +578,10 @@ export default function VenueMapView({
       stepAnimRafRef.current = requestAnimationFrame(tick);
     };
 
-    const spokenText = isLastStep
-      ? `${activeStep.instruction} You have arrived at ${route.destination.name}.`
+    const spokenText = activeSimpleStep
+      ? isLastStep
+        ? `${activeSimpleStep.speechText} You have arrived.`
+        : activeSimpleStep.speechText
       : activeStep.instruction;
 
     if (voiceOn && typeof window !== "undefined" && window.speechSynthesis) {
@@ -488,7 +639,8 @@ export default function VenueMapView({
     replayNonce,
     voiceOn,
     route,
-    activeStep
+    activeStep,
+    activeSimpleStep
   ]);
 
   const normalizedFilter = boothFilter.trim().toLowerCase();
@@ -531,6 +683,7 @@ export default function VenueMapView({
       onPointerDown: (e) => {
         if (e.button && e.button !== 0) return;
         if (camAnimRef.current) cancelAnimationFrame(camAnimRef.current);
+        isCamAnimatingRef.current = false;
         pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
         const c = getCam();
 
@@ -618,6 +771,7 @@ export default function VenueMapView({
     const onNativeWheel = (e) => {
       e.preventDefault();
       if (camAnimRef.current) cancelAnimationFrame(camAnimRef.current);
+      isCamAnimatingRef.current = false;
       if (!isExpo2) {
         setFollowing(false);
         followingRef.current = false;
@@ -674,6 +828,7 @@ export default function VenueMapView({
     setFollowing(true);
     followingRef.current = true;
     setArrivalConfetti(false);
+    setArrivalModalOpen(false);
     setReplayNonce((n) => n + 1);
   };
 
@@ -684,6 +839,8 @@ export default function VenueMapView({
     setIsPlaying(true);
     setFollowing(true);
     followingRef.current = true;
+    setArrivalConfetti(false);
+    setArrivalModalOpen(false);
     setReplayNonce((n) => n + 1);
   };
 
@@ -695,6 +852,8 @@ export default function VenueMapView({
     setIsPlaying(true);
     setFollowing(true);
     followingRef.current = true;
+    setArrivalConfetti(false);
+    setArrivalModalOpen(false);
     setReplayNonce((n) => n + 1);
   };
 
@@ -704,6 +863,8 @@ export default function VenueMapView({
     setIsPlaying(true);
     setFollowing(true);
     followingRef.current = true;
+    setArrivalConfetti(false);
+    setArrivalModalOpen(false);
     setReplayNonce((n) => n + 1);
   };
 
@@ -711,163 +872,156 @@ export default function VenueMapView({
     e.stopPropagation();
     if (gestureRef.current.moved) return;
     setTappedZone(loc);
-    setShowSourceMenu(false);
     setStatusPrompt("");
   };
 
   const campusPointers = makePointerHandlers(false);
   const expo2Pointers = makePointerHandlers(true);
+  const hideSetupChrome = mapLayer === "campus" && routeActive;
 
   return (
-    <section className="nav-shell" aria-label="Indoor Navigation">
-      {/* Compact top bar: Layer switch + Source + Metrics + Quick Destinations + Facility Chips */}
-      <div className="nav-topbar">
-        <div className="nav-topbar-row">
-          <div className="layer-switch" role="tablist" aria-label="Map level">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mapLayer === "campus"}
-              className={mapLayer === "campus" ? "active" : ""}
-              onClick={() => onChangeMapLayer("campus")}
-            >
-              <Compass size={14} /> Campus Map
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mapLayer === "expo2"}
-              className={mapLayer === "expo2" ? "active" : ""}
-              onClick={() => onChangeMapLayer("expo2")}
-            >
-              <Store size={14} /> Women Enterprise (67)
+    <section
+      className={`nav-shell ${hideSetupChrome ? "is-active-route" : ""}`}
+      aria-label="Indoor Navigation"
+    >
+      {/* Setup Top Bar: hidden when active campus navigation starts */}
+      {!hideSetupChrome && (
+        <div className="nav-topbar">
+          <div className="nav-topbar-row">
+            <div className="layer-switch" role="tablist" aria-label="Map level">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mapLayer === "campus"}
+                className={mapLayer === "campus" ? "active" : ""}
+                onClick={() => onChangeMapLayer("campus")}
+              >
+                <Compass size={14} /> Campus Map
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mapLayer === "expo2"}
+                className={mapLayer === "expo2" ? "active" : ""}
+                onClick={() => onChangeMapLayer("expo2")}
+              >
+                <Store size={14} /> Women Enterprise (67)
+              </button>
+            </div>
+
+            <button type="button" className="mini-navi-btn" onClick={onOpenNavi} title="Ask Navi">
+              <HelpCircle size={14} /> Navi
             </button>
           </div>
 
-          <button type="button" className="mini-navi-btn" onClick={onOpenNavi} title="Ask Navi">
-            <HelpCircle size={14} /> Navi
-          </button>
-        </div>
-
-        {mapLayer === "campus" && (
-          <>
-            <div className="route-strip">
-              <div className="source-picker-wrap">
-                <button
-                  type="button"
-                  className="source-pill"
-                  onClick={() => setShowSourceMenu((s) => !s)}
-                  aria-expanded={showSourceMenu}
-                >
-                  <MapPin size={13} className="pin-green" />
-                  <span>
-                    At: <strong>{source}</strong>
+          {mapLayer === "campus" && (
+            <div className="from-to-panel">
+              <div className="from-to-grid">
+                <label className="ft-field">
+                  <span className="ft-label">
+                    <MapPin size={12} className="pin-green" /> From
                   </span>
-                  <ChevronDown size={13} />
-                </button>
-                {showSourceMenu && (
-                  <div className="source-dropdown" role="listbox" aria-label="Select starting point">
-                    <div className="source-dd-head">Where are you right now?</div>
-                    <div className="source-dd-grid">
-                      {SOURCE_OPTIONS.map((opt) => (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          className={opt.id === source ? "active" : ""}
-                          onClick={() => {
-                            onChangeSource(opt.id);
-                            setShowSourceMenu(false);
-                            if (!routeActive) {
-                              setStatusPrompt(`At ${opt.label} — tap a block on the map or pick a destination below.`);
-                            }
-                          }}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {routeActive && route ? (
-                <>
-                  <span className="route-arrow">→</span>
-                  <span className="dest-pill-label" title={route.destination.name}>
-                    {route.destination.shortName}
-                  </span>
-                  <div className="route-metrics-end">
-                    <span className="metric-tag">
-                      ~{route.totalMeters} m · {route.walkMinutes} min
-                    </span>
-                    {showcaseApplicable && (
-                      <button
-                        type="button"
-                        className={`discreet-mode-pill ${routeMode === "direct" ? "is-direct" : ""}`}
-                        onClick={() =>
-                          setRouteMode((m) => (m === "showcase" ? "direct" : "showcase"))
-                        }
-                      >
-                        {routeMode === "showcase" ? "Direct road" : "Showcase route"}
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className="discreet-mode-pill"
-                      onClick={onClearRoute}
-                      title="Back to clean map selection"
+                  <div className="ft-select-wrap">
+                    <select
+                      value={source}
+                      onChange={(e) => {
+                        onChangeSource(e.target.value);
+                        setStatusPrompt("");
+                      }}
+                      aria-label="Starting location"
                     >
-                      Clear
-                    </button>
+                      {LOCATION_OPTIONS.map((opt) => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
                   </div>
-                </>
-              ) : (
-                <span className="route-idle-hint">
-                  {statusPrompt || "Tap any block on the map or pick a destination"}
-                </span>
-              )}
-            </div>
+                </label>
 
-            {/* 1-Tap Quick Destinations + Instant Nearest Toilet / Water / Smoking */}
-            <div className="quick-dest-strip" role="region" aria-label="Quick destinations">
-              <button
-                type="button"
-                className={`qdest-chip is-fac ${facilityTarget === "toilet" && routeActive ? "active" : ""}`}
-                onClick={() => onSelectFacility("toilet")}
-              >
-                <Toilet size={12} /> Nearest Toilet
-              </button>
-              <button
-                type="button"
-                className={`qdest-chip is-fac ${facilityTarget === "water" && routeActive ? "active" : ""}`}
-                onClick={() => onSelectFacility("water")}
-              >
-                <Droplets size={12} /> Water
-              </button>
-              <button
-                type="button"
-                className={`qdest-chip is-fac ${facilityTarget === "smoking" && routeActive ? "active" : ""}`}
-                onClick={() => onSelectFacility("smoking")}
-              >
-                <Flame size={12} /> Smoking
-              </button>
-              {QUICK_DESTINATIONS.filter((q) => q.id !== source).map((q) => (
+                <label className="ft-field">
+                  <span className="ft-label">
+                    <Flag size={12} className="pin-blue" /> To
+                  </span>
+                  <div className="ft-select-wrap">
+                    <select
+                      value={destination}
+                      onChange={(e) => {
+                        onSelectDestination(e.target.value);
+                        setStatusPrompt("");
+                      }}
+                      aria-label="Destination"
+                    >
+                      <option value="">Select destination...</option>
+                      {LOCATION_OPTIONS.filter((opt) => opt.id !== source).map((opt) => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </label>
+
                 <button
-                  key={q.id}
                   type="button"
-                  className={`qdest-chip ${routeActive && !facilityTarget && destination === q.id ? "active" : ""}`}
+                  className="ft-start-btn"
+                  disabled={!destination}
                   onClick={() => {
+                    if (!destination) return;
                     setTappedZone(null);
-                    onChangeDestination(q.id);
+                    onStartNavigation();
                   }}
                 >
-                  {q.label}
+                  <Navigation size={15} />
+                  <span>Start Navigation</span>
                 </button>
-              ))}
+              </div>
+
+              <div className="ft-quick-row">
+                <div className="ft-fac-group" role="group" aria-label="Quick facilities">
+                  <button
+                    type="button"
+                    className="qdest-chip is-fac"
+                    onClick={() => onSelectFacility("toilet")}
+                  >
+                    <Toilet size={12} /> Nearest Toilet
+                  </button>
+                  <button
+                    type="button"
+                    className="qdest-chip is-fac"
+                    onClick={() => onSelectFacility("water")}
+                  >
+                    <Droplets size={12} /> Water
+                  </button>
+                  <button
+                    type="button"
+                    className="qdest-chip is-fac"
+                    onClick={() => onSelectFacility("smoking")}
+                  >
+                    <Flame size={12} /> Smoking
+                  </button>
+                  {QUICK_EXPO_AREAS.filter((ex) => ex.id !== source).map((ex) => (
+                    <button
+                      key={ex.id}
+                      type="button"
+                      className={`qdest-chip ${destination === ex.id ? "active" : ""}`}
+                      onClick={() => {
+                        setTappedZone(null);
+                        onChangeDestination(ex.id);
+                      }}
+                    >
+                      {ex.label}
+                    </button>
+                  ))}
+                </div>
+                <span className="route-idle-hint">
+                  {statusPrompt || "Or tap any block on the map"}
+                </span>
+              </div>
             </div>
-          </>
-        )}
-      </div>
+          )}
+        </div>
+      )}
 
       {/* CAMPUS VERTICAL MAP STAGE */}
       {mapLayer === "campus" ? (
@@ -896,7 +1050,7 @@ export default function VenueMapView({
                   onClick={() => {
                     onChangeSource(tappedZone.id);
                     setStatusPrompt(
-                      `Starting from ${tappedZone.shortName} — now tap your destination on the map or quick bar.`
+                      `From ${tappedZone.shortName} — choose "To" or tap another block.`
                     );
                     setTappedZone(null);
                   }}
@@ -929,8 +1083,8 @@ export default function VenueMapView({
             </div>
           )}
 
-          {/* TOP GUIDANCE BANNER (Only shows AFTER user selects destination or facility route!) */}
-          {routeActive && route && activeStep && (
+          {/* TOP GUIDANCE BANNER (Sits cleanly above the map, never covering it) */}
+          {routeActive && route && activeStep && activeSimpleStep && (
             <div className={`gmap-top-banner ${isPaused ? "is-paused" : ""}`}>
               <div className="gmap-banner-main">
                 <span className="gmap-turn-badge" aria-hidden="true">
@@ -939,26 +1093,37 @@ export default function VenueMapView({
                 <div className="gmap-banner-text">
                   <div className="gmap-banner-meta">
                     <span>
-                      Step {currentStepIndex + 1} of {route.steps.length} · ~{activeStep.distanceMeters} m
+                      Step {currentStepIndex + 1}/{route.steps.length} · ~{activeStep.distanceMeters} m
                     </span>
-                    {route.isShowcaseRoute && currentStepIndex === 0 && (
-                      <span className="showcase-tag">Inside Summit Route</span>
-                    )}
+                    <span className="gmap-route-summary">
+                      {route.destination.shortName} (~{route.totalMeters} m · {route.walkMinutes} min)
+                    </span>
                   </div>
-                  <p className="gmap-instruction">{activeStep.instruction}</p>
-                  {activeStep.landmarkNote && (
-                    <p className="gmap-landmark">{activeStep.landmarkNote}</p>
+                  <p className="gmap-instruction">{activeSimpleStep.displayText}</p>
+                  {activeSimpleStep.subNote && (
+                    <p className="gmap-landmark">{activeSimpleStep.subNote}</p>
                   )}
                 </div>
-                <button
-                  type="button"
-                  className={`gmap-icon-btn ${voiceOn ? "is-on" : ""}`}
-                  onClick={() => setVoiceOn((v) => !v)}
-                  aria-label={voiceOn ? "Mute voice guidance" : "Turn on voice guidance"}
-                  title={voiceOn ? "Voice On" : "Voice Muted"}
-                >
-                  {voiceOn ? <Volume2 size={16} /> : <VolumeX size={16} />}
-                </button>
+                <div className="gmap-banner-actions">
+                  <button
+                    type="button"
+                    className={`gmap-icon-btn ${voiceOn ? "is-on" : ""}`}
+                    onClick={() => setVoiceOn((v) => !v)}
+                    aria-label={voiceOn ? "Mute voice guidance" : "Turn on voice guidance"}
+                    title={voiceOn ? "Voice On" : "Voice Muted"}
+                  >
+                    {voiceOn ? <Volume2 size={16} /> : <VolumeX size={16} />}
+                  </button>
+                  <button
+                    type="button"
+                    className="gmap-icon-btn is-exit"
+                    onClick={onClearRoute}
+                    aria-label="Exit navigation"
+                    title="Exit navigation"
+                  >
+                    <X size={17} />
+                  </button>
+                </div>
               </div>
 
               <div className="step-pace-track" aria-hidden="true">
@@ -976,18 +1141,18 @@ export default function VenueMapView({
                     onClick={handlePrevStep}
                     disabled={currentStepIndex === 0}
                   >
-                    <SkipBack size={14} /> <span>Prev</span>
+                    <SkipBack size={13} /> <span>Prev</span>
                   </button>
                   <button
                     type="button"
                     className={`ctrl-btn ctrl-primary ${isPaused ? "is-resume" : ""}`}
                     onClick={handlePauseResume}
                   >
-                    {isPlaying && !isPaused ? <Pause size={14} /> : <Play size={14} />}
+                    {isPlaying && !isPaused ? <Pause size={13} /> : <Play size={13} />}
                     <span>{isPlaying && !isPaused ? "Pause" : isPaused ? "Resume" : "Play"}</span>
                   </button>
                   <button type="button" className="ctrl-btn" onClick={handleReplayStep}>
-                    <RotateCw size={14} /> <span>Replay</span>
+                    <RotateCw size={13} /> <span>Replay</span>
                   </button>
                   <button
                     type="button"
@@ -995,53 +1160,66 @@ export default function VenueMapView({
                     onClick={handleNextStep}
                     disabled={currentStepIndex >= route.steps.length - 1}
                   >
-                    <span>Next</span> <SkipForward size={14} />
+                    <span>Next</span> <SkipForward size={13} />
                   </button>
                   <button type="button" className="ctrl-btn" onClick={handleRestart}>
-                    <RotateCcw size={14} /> <span>Restart</span>
+                    <RotateCcw size={13} /> <span>Restart</span>
                   </button>
-                </div>
-                <div className="gmap-subhint">
-                  <span>
-                    {isPaused
-                      ? "Paused — tap any block to explore or Resume"
-                      : "You can pause anytime to explore nearby halls"}
-                  </span>
                   <button
                     type="button"
                     className="steps-drawer-btn"
                     onClick={() => setShowAllSteps((s) => !s)}
                   >
-                    {showAllSteps ? "Hide steps" : `All ${route.steps.length} steps`}
+                    {showAllSteps ? "Hide" : `Steps (${route.steps.length})`}
                   </button>
+                  {showcaseApplicable && (
+                    <button
+                      type="button"
+                      className="steps-drawer-btn"
+                      onClick={() =>
+                        setRouteMode((m) => (m === "showcase" ? "direct" : "showcase"))
+                      }
+                    >
+                      {routeMode === "showcase" ? "Direct" : "Showcase"}
+                    </button>
+                  )}
                 </div>
               </div>
 
               {showAllSteps && (
                 <ol className="all-steps-dropdown">
-                  {route.steps.map((st, idx) => (
-                    <li
-                      key={st.index}
-                      className={idx === currentStepIndex ? "is-current" : ""}
-                      onClick={() => {
-                        setCurrentStepIndex(idx);
-                        setStepProgress(0);
-                        setIsPaused(false);
-                        setIsPlaying(true);
-                        setFollowing(true);
-                        followingRef.current = true;
-                        setReplayNonce((n) => n + 1);
-                        setShowAllSteps(false);
-                      }}
-                    >
-                      <span className="st-idx">{idx + 1}</span>
-                      <div>
-                        <strong>{st.instruction}</strong>
-                        {st.landmarkNote && <small>{st.landmarkNote}</small>}
-                      </div>
-                      <span>~{st.distanceMeters} m</span>
-                    </li>
-                  ))}
+                  {route.steps.map((st, idx) => {
+                    const simple = formatSimpleStep(
+                      st,
+                      idx === 0,
+                      idx >= route.steps.length - 1,
+                      route.source.name,
+                      route.destination.name
+                    );
+                    return (
+                      <li
+                        key={st.index}
+                        className={idx === currentStepIndex ? "is-current" : ""}
+                        onClick={() => {
+                          setCurrentStepIndex(idx);
+                          setStepProgress(0);
+                          setIsPaused(false);
+                          setIsPlaying(true);
+                          setFollowing(true);
+                          followingRef.current = true;
+                          setReplayNonce((n) => n + 1);
+                          setShowAllSteps(false);
+                        }}
+                      >
+                        <span className="st-idx">{idx + 1}</span>
+                        <div>
+                          <strong>{simple.displayText}</strong>
+                          {simple.subNote && <small>{simple.subNote}</small>}
+                        </div>
+                        <span>~{st.distanceMeters} m</span>
+                      </li>
+                    );
+                  })}
                 </ol>
               )}
             </div>
@@ -1055,7 +1233,6 @@ export default function VenueMapView({
             onClick={() => {
               if (!gestureRef.current.moved) {
                 setTappedZone(null);
-                setShowSourceMenu(false);
               }
             }}
           >
@@ -1211,7 +1388,7 @@ export default function VenueMapView({
                     setFollowing(true);
                     followingRef.current = true;
                     if (activeStep?.points?.length) {
-                      focusCampusPoints(activeStep.points, 2.45);
+                      focusNavigationStep(activeStep.points);
                     }
                   }}
                   aria-label="Follow current step"
@@ -1222,23 +1399,93 @@ export default function VenueMapView({
               )}
             </div>
 
-            <div className="orientation-chip" aria-hidden="true">
-              Gate at bottom · Expo 3 at top · Tap any block
-            </div>
-
-            {arrivalConfetti && routeActive && route && (
-              <div className="arrival-toast" role="status">
-                <Sparkles size={16} />
-                <span>
-                  Arrived at <strong>{route.destination.name}</strong>
-                </span>
-                {route.destination.id === "Women Enterprise Pavilion" && (
-                  <button type="button" onClick={() => onChangeMapLayer("expo2")}>
-                    Explore 67 Stalls →
-                  </button>
-                )}
+            {!routeActive && (
+              <div className="orientation-chip" aria-hidden="true">
+                Gate at bottom · Expo 3 at top · Tap any block
               </div>
             )}
+
+            <ConfettiBurst active={arrivalConfetti && routeActive} />
+
+            {arrivalModalOpen && routeActive && route && (() => {
+              const destLabel =
+                route.destination.id === "Women Enterprise Pavilion"
+                  ? "Expo Area 2"
+                  : route.destination.name;
+              const srcLabel =
+                route.source.id === "Women Enterprise Pavilion"
+                  ? "Expo Area 2"
+                  : route.source.name;
+              return (
+                <div
+                  className="arrival-modal-backdrop"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={() => setArrivalModalOpen(false)}
+                >
+                  <div
+                    className="arrival-modal-card"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="Destination reached"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      className="arrival-modal-close"
+                      onClick={() => setArrivalModalOpen(false)}
+                      aria-label="Close arrival popup"
+                    >
+                      <X size={16} />
+                    </button>
+                    <div className="arrival-badge-circle" aria-hidden="true">
+                      <Flag size={24} />
+                    </div>
+                    <span className="arrival-kicker">
+                      <Sparkles size={13} /> Destination Reached
+                    </span>
+                    <h3 className="arrival-modal-title">
+                      You have reached {destLabel}
+                    </h3>
+                    <p className="arrival-modal-sub">
+                      From {srcLabel} · ~{route.totalMeters} m walk
+                    </p>
+                    <div className="arrival-modal-actions">
+                      {route.destination.id === "Women Enterprise Pavilion" && (
+                        <button
+                          type="button"
+                          className="arrival-btn-primary"
+                          onClick={() => {
+                            setArrivalModalOpen(false);
+                            onChangeMapLayer("expo2");
+                          }}
+                        >
+                          <Store size={15} /> Explore 67 Stalls
+                        </button>
+                      )}
+                      {onOpenFeedback && (
+                        <button
+                          type="button"
+                          className="arrival-btn-feedback"
+                          onClick={() => {
+                            setArrivalModalOpen(false);
+                            onOpenFeedback(`${srcLabel} -> ${destLabel}`);
+                          }}
+                        >
+                          <MessageSquareHeart size={15} /> Give Quick Feedback
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="arrival-btn-done"
+                        onClick={() => setArrivalModalOpen(false)}
+                      >
+                        Done
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         </div>
       ) : (

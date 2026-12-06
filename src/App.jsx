@@ -1,36 +1,98 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ArrowRight,
   Building2,
   Calendar,
   Compass,
+  Download,
   Droplets,
   Flame,
   Home,
   Info,
   MapPin,
   MessageCircle,
+  MessageSquareHeart,
   Navigation,
   Search,
   Sparkles,
-  Store
+  Store,
+  X
 } from "lucide-react";
 import VenueMapView from "./VenueMapView";
 import NaviAssistant from "./NaviAssistant";
+import FeedbackModal from "./FeedbackModal";
 import { EXPO2_EXHIBITORS, SUMMIT_AGENDA, SUMMIT_PAVILIONS } from "./summitData";
 
 const EXPO2_GROUPS = ["All", "SERP", "MEPMA", "Women MSME", "Women Startups", "Summit Pavilions"];
+const INSTALL_DISMISSED_KEY = "navaigator_pwa_install_clicked_v1";
 
 export default function App() {
   const [tab, setTab] = useState("home"); // "home" | "navigate" | "info"
   const [infoSubTab, setInfoSubTab] = useState("exhibitors"); // "exhibitors" | "agenda" | "guide"
   const [source, setSource] = useState("Gate");
-  const [destination, setDestination] = useState("Women Enterprise Pavilion");
+  const [destination, setDestination] = useState("");
   const [routeActive, setRouteActive] = useState(false);
   const [facilityTarget, setFacilityTarget] = useState(null); // null | "toilet" | "water" | "smoking"
   const [mapLayer, setMapLayer] = useState("campus");
   const [focusedBooth, setFocusedBooth] = useState(null);
   const [naviOpen, setNaviOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [feedbackRouteContext, setFeedbackRouteContext] = useState("");
+  const [deferredInstallPrompt, setDeferredInstallPrompt] = useState(null);
+  const [installHidden, setInstallHidden] = useState(() => {
+    try {
+      const standalone =
+        window.matchMedia("(display-mode: standalone)").matches ||
+        window.navigator.standalone === true;
+      return standalone || localStorage.getItem(INSTALL_DISMISSED_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const [installGuideToast, setInstallGuideToast] = useState(false);
+
+  useEffect(() => {
+    const onBeforeInstall = (e) => {
+      e.preventDefault();
+      setDeferredInstallPrompt(e);
+    };
+    const onAppInstalled = () => {
+      setDeferredInstallPrompt(null);
+      setInstallHidden(true);
+      setInstallGuideToast(false);
+      try {
+        localStorage.setItem(INSTALL_DISMISSED_KEY, "1");
+      } catch {
+        // Ignore storage errors
+      }
+    };
+    window.addEventListener("beforeinstallprompt", onBeforeInstall);
+    window.addEventListener("appinstalled", onAppInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+      window.removeEventListener("appinstalled", onAppInstalled);
+    };
+  }, []);
+
+  const handleInstallClick = async () => {
+    if (deferredInstallPrompt) {
+      try {
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+      } catch {
+        // Ignore prompt errors
+      }
+      setDeferredInstallPrompt(null);
+    } else {
+      setInstallGuideToast(true);
+    }
+    setInstallHidden(true);
+    try {
+      localStorage.setItem(INSTALL_DISMISSED_KEY, "1");
+    } catch {
+      // Ignore storage errors
+    }
+  };
 
   const [exQuery, setExQuery] = useState("");
   const [exGroup, setExGroup] = useState("All");
@@ -38,7 +100,7 @@ export default function App() {
 
   const startNavigation = (
     src = "Gate",
-    dest = "Women Enterprise Pavilion",
+    dest = "",
     layer = "campus",
     activate = true
   ) => {
@@ -102,10 +164,13 @@ export default function App() {
     return SUMMIT_AGENDA.filter((a) => a.day.toLowerCase().includes(agendaDay.toLowerCase()));
   }, [agendaDay]);
 
+  const isFullscreenNav = tab === "navigate" && routeActive && mapLayer === "campus";
+
   return (
-    <div className={`app-root ${tab === "navigate" ? "is-nav-mode" : ""}`}>
+    <div className={`app-root ${tab === "navigate" ? "is-nav-mode" : ""} ${isFullscreenNav ? "is-fullscreen-nav" : ""}`}>
       {/* Slim Brand Header */}
-      <header className="top-brandbar">
+      {!isFullscreenNav && (
+        <header className="top-brandbar">
         <button type="button" className="brand-lockup" onClick={() => setTab("home")}>
           <img src="/navaigator-logo.png" alt="NavAIgator Logo" className="brand-logo" />
           <div className="brand-wordmark">
@@ -143,6 +208,7 @@ export default function App() {
           <span>Ask Navi</span>
         </button>
       </header>
+      )}
 
       <main className="main-container">
         {/* TAB 1: ULTRA-MINIMAL QR WELCOME HOME */}
@@ -171,7 +237,7 @@ export default function App() {
               <button
                 type="button"
                 className="cta-start-nav"
-                onClick={() => startNavigation("Gate", "Women Enterprise Pavilion", "campus", false)}
+                onClick={() => startNavigation("Gate", "", "campus", false)}
               >
                 <Navigation size={19} />
                 <span>Start Indoor Navigation</span>
@@ -203,6 +269,17 @@ export default function App() {
 
             <footer className="welcome-foot">
               <p>Tap any building block on the map for turn-by-turn walking guidance in metres.</p>
+              <button
+                type="button"
+                className="welcome-feedback-link"
+                onClick={() => {
+                  setFeedbackRouteContext("Home");
+                  setFeedbackOpen(true);
+                }}
+              >
+                <MessageSquareHeart size={14} />
+                <span>Share Feedback</span>
+              </button>
             </footer>
           </section>
         )}
@@ -216,6 +293,16 @@ export default function App() {
             facilityTarget={facilityTarget}
             onChangeSource={(s) => {
               setSource(s);
+              if (s === destination) setDestination("");
+            }}
+            onSelectDestination={(d) => {
+              setDestination(d);
+              setFacilityTarget(null);
+            }}
+            onStartNavigation={() => {
+              if (!destination) return;
+              setFacilityTarget(null);
+              setRouteActive(true);
             }}
             onChangeDestination={(d) => {
               setDestination(d);
@@ -235,6 +322,10 @@ export default function App() {
             focusedBooth={focusedBooth}
             onSelectBooth={setFocusedBooth}
             onOpenNavi={() => setNaviOpen(true)}
+            onOpenFeedback={(routeLabel) => {
+              setFeedbackRouteContext(routeLabel || "");
+              setFeedbackOpen(true);
+            }}
           />
         )}
 
@@ -438,6 +529,18 @@ export default function App() {
                     <li>Steps advance automatically at walking pace after voice guidance, and you can Pause, Replay, or Restart at the top bar whenever you want to explore.</li>
                     <li>Inside Women Enterprise Pavilion (Expo 2), tap any of the 67 named stalls to inspect exhibitors and visit NavAIgator at Booth 28.</li>
                   </ul>
+                  <div className="guide-feedback-row">
+                    <button
+                      type="button"
+                      className="ex-route-btn"
+                      onClick={() => {
+                        setFeedbackRouteContext("Visitor Guide");
+                        setFeedbackOpen(true);
+                      }}
+                    >
+                      <MessageSquareHeart size={14} /> Share Feedback
+                    </button>
+                  </div>
                 </article>
               </div>
             )}
@@ -445,8 +548,42 @@ export default function App() {
         )}
       </main>
 
+      {/* Desktop Bottom Install Pill (disappears after clicking once) */}
+      {!isFullscreenNav && !installHidden && (
+        <div className="desktop-install-wrap">
+          <button
+            type="button"
+            className="desktop-install-btn"
+            onClick={handleInstallClick}
+          >
+            <Download size={15} />
+            <span>Install</span>
+          </button>
+        </div>
+      )}
+
+      {installGuideToast && (
+        <div className="install-hint-toast" role="status">
+          <span>
+            Tap your browser&apos;s <strong>Share / Menu</strong> button and choose{" "}
+            <strong>Add to Home Screen</strong> to install NavAIgator.
+          </span>
+          <button
+            type="button"
+            onClick={() => setInstallGuideToast(false)}
+            aria-label="Dismiss install instructions"
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
+
       {/* Bottom Tab Bar (Mobile-First) */}
-      <nav className="mobile-bottom-nav" aria-label="Bottom navigation">
+      {!isFullscreenNav && (
+        <nav
+          className={`mobile-bottom-nav ${!installHidden ? "has-install" : ""}`}
+          aria-label="Bottom navigation"
+        >
         <button
           type="button"
           className={tab === "home" ? "active" : ""}
@@ -475,7 +612,14 @@ export default function App() {
           <MessageCircle size={19} />
           <span>Ask Navi</span>
         </button>
+        {!installHidden && (
+          <button type="button" className="nav-install-btn" onClick={handleInstallClick}>
+            <Download size={19} />
+            <span>Install</span>
+          </button>
+        )}
       </nav>
+      )}
 
       <NaviAssistant
         open={naviOpen}
@@ -483,6 +627,12 @@ export default function App() {
         onOpenCampusRoute={(dest, src = "Gate") => startNavigation(src, dest, "campus", true)}
         onOpenFacilityRoute={(src, fac) => openFacilityRoute(src, fac)}
         onOpenExpo2Booth={openExpo2Booth}
+      />
+
+      <FeedbackModal
+        open={feedbackOpen}
+        routeContext={feedbackRouteContext}
+        onClose={() => setFeedbackOpen(false)}
       />
     </div>
   );
