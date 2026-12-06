@@ -26,6 +26,8 @@ export default function App() {
   const [infoSubTab, setInfoSubTab] = useState("exhibitors"); // "exhibitors" | "agenda" | "guide"
   const [source, setSource] = useState("Gate");
   const [destination, setDestination] = useState("Women Enterprise Pavilion");
+  const [routeActive, setRouteActive] = useState(false);
+  const [facilityTarget, setFacilityTarget] = useState(null); // null | "toilet" | "water" | "smoking"
   const [mapLayer, setMapLayer] = useState("campus");
   const [focusedBooth, setFocusedBooth] = useState(null);
   const [naviOpen, setNaviOpen] = useState(false);
@@ -34,11 +36,28 @@ export default function App() {
   const [exGroup, setExGroup] = useState("All");
   const [agendaDay, setAgendaDay] = useState("All");
 
-  const startNavigation = (src = "Gate", dest = "Women Enterprise Pavilion", layer = "campus") => {
+  const startNavigation = (
+    src = "Gate",
+    dest = "Women Enterprise Pavilion",
+    layer = "campus",
+    activate = true
+  ) => {
     setSource(src);
     setDestination(dest);
+    setFacilityTarget(null);
+    setRouteActive(activate);
     setMapLayer(layer);
     if (layer === "campus") setFocusedBooth(null);
+    setTab("navigate");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const openFacilityRoute = (src, facilityType) => {
+    setSource(src);
+    setFacilityTarget(facilityType);
+    setRouteActive(true);
+    setMapLayer("campus");
+    setFocusedBooth(null);
     setTab("navigate");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -152,7 +171,7 @@ export default function App() {
               <button
                 type="button"
                 className="cta-start-nav"
-                onClick={() => startNavigation("Gate", "Women Enterprise Pavilion", "campus")}
+                onClick={() => startNavigation("Gate", "Women Enterprise Pavilion", "campus", false)}
               >
                 <Navigation size={19} />
                 <span>Start Indoor Navigation</span>
@@ -193,8 +212,24 @@ export default function App() {
           <VenueMapView
             source={source}
             destination={destination}
-            onChangeSource={setSource}
-            onChangeDestination={setDestination}
+            routeActive={routeActive}
+            facilityTarget={facilityTarget}
+            onChangeSource={(s) => {
+              setSource(s);
+            }}
+            onChangeDestination={(d) => {
+              setDestination(d);
+              setFacilityTarget(null);
+              setRouteActive(true);
+            }}
+            onSelectFacility={(fac) => {
+              setFacilityTarget(fac);
+              setRouteActive(Boolean(fac));
+            }}
+            onClearRoute={() => {
+              setFacilityTarget(null);
+              setRouteActive(false);
+            }}
             mapLayer={mapLayer}
             onChangeMapLayer={setMapLayer}
             focusedBooth={focusedBooth}
@@ -445,7 +480,8 @@ export default function App() {
       <NaviAssistant
         open={naviOpen}
         onClose={() => setNaviOpen(false)}
-        onOpenCampusRoute={(dest, src = "Gate") => startNavigation(src, dest, "campus")}
+        onOpenCampusRoute={(dest, src = "Gate") => startNavigation(src, dest, "campus", true)}
+        onOpenFacilityRoute={(src, fac) => openFacilityRoute(src, fac)}
         onOpenExpo2Booth={openExpo2Booth}
       />
     </div>

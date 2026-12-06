@@ -490,6 +490,9 @@ button {
 
 .qdest-chip {
   flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   padding: 5px 10px;
   border-radius: 999px;
   border: 1px solid var(--line-blue);
@@ -500,10 +503,57 @@ button {
   white-space: nowrap;
 }
 
+.qdest-chip.is-fac {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: var(--blue-primary);
+}
+
 .qdest-chip.active {
   background: var(--blue-primary);
   border-color: var(--blue-primary);
   color: #ffffff;
+}
+
+.route-idle-hint {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--slate-ink);
+}
+
+.top-block-action-card {
+  background: #ffffff;
+  border: 1.5px solid var(--blue-primary);
+  border-radius: 15px;
+  padding: 10px 12px;
+  box-shadow: var(--shadow-md);
+}
+
+.top-block-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.top-block-head small {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--blue-primary);
+  text-transform: uppercase;
+}
+
+.top-block-head strong {
+  font-size: 15px;
+  color: var(--navy-ink);
+}
+
+.top-company-title {
+  margin: 6px 0 3px;
+  font-size: 15.5px;
+  color: var(--navy-ink);
 }
 
 /* GOOGLE-MAPS-STYLE TOP GUIDANCE BANNER */
@@ -741,37 +791,20 @@ button {
 .gmap-viewport.vertical-viewport {
   max-width: 680px;
   margin: 0 auto;
-  height: clamp(390px, calc(100dvh - 300px), 700px);
+  height: clamp(390px, calc(100dvh - 305px), 700px);
+}
+
+.gmap-viewport.vertical-viewport.is-full-height {
+  height: clamp(460px, calc(100dvh - 205px), 760px);
 }
 
 .gmap-viewport.expo2-viewport {
-  height: clamp(380px, calc(100dvh - 235px), 680px);
+  height: clamp(410px, calc(100dvh - 210px), 700px);
 }
 
-.gmap-media {
-  position: absolute;
-  top: 0;
-  left: 0;
+.crisp-svg {
   width: 100%;
-  transform-origin: 0 0;
-  will-change: transform;
-}
-
-.gmap-media.is-smooth {
-  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.vertical-map-svg {
-  width: 100%;
-  height: auto;
-  aspect-ratio: 842.25 / 1190.25;
-  display: block;
-}
-
-.expo2-svg {
-  width: 100%;
-  height: auto;
-  aspect-ratio: 1190.55 / 841.89;
+  height: 100%;
   display: block;
 }
 

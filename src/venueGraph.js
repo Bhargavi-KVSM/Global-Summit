@@ -314,11 +314,19 @@ const NODES = {
   LOC_STAGE: { x: 743, y: 474, kind: "loc", label: "Stage Area" },
   LOC_TRIBAL: { x: 875, y: 474, kind: "loc", label: "Tribal" },
 
-  // Service Road — West (x = 104)
+  // West Service Road & Trapezium Road junctions (x = 104, 178)
   W_NW: { x: 104, y: 190, road: "Service Road" },
+  W_TRAP_N: { x: 104, y: 293, road: "Service Road" },
   W_REG: { x: 104, y: 380, road: "Service Road" },
   W_GATE: { x: 104, y: 474, road: "Service Road" },
+  W_TRAP_S: { x: 104, y: 677, road: "Service Road" },
   W_SW: { x: 104, y: 795, road: "Service Road" },
+
+  // Trapezium Road along Installation & Admin Block (x = 178)
+  TRAP_NW: { x: 178, y: 355, road: "Trapezium Road" },
+  TRAP_MID: { x: 178, y: 474, road: "Trapezium Road" },
+  TRAP_SW: { x: 178, y: 613, road: "Trapezium Road" },
+  ADM_TUN_C: { x: 206, y: 474, road: "Admin Block Tunnel" },
 
   // Service Road — Top (y = 190)
   T_ADMIN: { x: 235, y: 190, road: "Service Road" },
@@ -345,10 +353,26 @@ const NODES = {
   // Service Road — Bottom (y = 795)
   B_ADMIN: { x: 235, y: 795, road: "Service Road" },
   B_CENTRAL: { x: 459, y: 795, road: "Service Road" },
+  B_WATER_5: { x: 570, y: 795, road: "Service Road" },
+  B_TOILET_5: { x: 690, y: 795, road: "Service Road" },
   B_EXPO5_1: { x: 750, y: 795, road: "Service Road" },
   B_EXPO5_2: { x: 828, y: 795, road: "Service Road" },
   B_EXPO5_3: { x: 908, y: 795, road: "Service Road" },
   B_EXPO5_4: { x: 988, y: 795, road: "Service Road" },
+
+  // Verified Facilities (Toilets, Water Dispensers, Smoking Area from tgis-floorplan.svg)
+  FAC_T_INAUG: { x: 439, y: 246, kind: "facility", facilityType: "toilet", label: "Toilet (near Inaugural Hall)" },
+  FAC_T_HOLDING: { x: 474, y: 613, kind: "facility", facilityType: "toilet", label: "Toilet (near Holding Area)" },
+  FAC_T_EXPO5_S: { x: 690, y: 825, kind: "facility", facilityType: "toilet", label: "Toilet (beside Expo 5 Road)" },
+  FAC_T_EXPO2: { x: 651, y: 396, kind: "facility", facilityType: "toilet", label: "Toilet (beside Women Enterprise Pavilion)" },
+  FAC_T_GD1: { x: 637, y: 288, kind: "facility", facilityType: "toilet", label: "Toilet (near General Dining – 1)" },
+  FAC_T_GD2: { x: 1103, y: 203, kind: "facility", facilityType: "toilet", label: "Toilet (near General Dining – 2)" },
+  FAC_T_AVGC: { x: 1097, y: 542, kind: "facility", facilityType: "toilet", label: "Toilet (near AVGC Food Court)" },
+  FAC_T_EXPO1_D: { x: 301, y: 782, kind: "facility", facilityType: "toilet", label: "Toilet (near Expo 1 Dining)" },
+  FAC_W_ML_L: { x: 493, y: 405, kind: "facility", facilityType: "water", label: "Water Dispenser (near Bathukamma & Ministers Lounge)" },
+  FAC_W_ML_R: { x: 609, y: 404, kind: "facility", facilityType: "water", label: "Water Dispenser (near Women Enterprise Pavilion)" },
+  FAC_W_EXPO5_S: { x: 570, y: 820, kind: "facility", facilityType: "water", label: "Water Dispenser (near Expo 5 & VVIP Dining)" },
+  FAC_SMK_E2: { x: 619, y: 338, kind: "facility", facilityType: "smoking", label: "Smoking Area (Red Zone beside Ministers Lounge Road)" },
 
   // Admin – Expo 1 Avenue (x = 235)
   IW_ADMIN_TOP: { x: 235, y: 316, road: "Admin – Expo 1 Avenue" },
@@ -440,10 +464,21 @@ const EDGES = [
   { a: "LOC_GATE", b: "W_GATE", road: "Gate Entrance Road", lms: [LM.REGISTRATION, LM.SAND_ART] },
   { a: "W_REG", b: "LOC_REG", road: "Registration Entrance", lms: [LM.REGISTRATION] },
 
-  // West Service Road
-  { a: "W_NW", b: "W_REG", road: "Service Road", lms: [LM.KANHA, LM.REGISTRATION] },
+  // West Service Road & Trapezium Road (connects directly into Admin Block Tunnel)
+  { a: "W_NW", b: "W_TRAP_N", road: "Service Road", lms: [LM.KANHA] },
+  { a: "W_TRAP_N", b: "W_REG", road: "Service Road", lms: [LM.REGISTRATION] },
   { a: "W_REG", b: "W_GATE", road: "Service Road", lms: [LM.REGISTRATION, LM.INSTALLATION_N] },
-  { a: "W_GATE", b: "W_SW", road: "Service Road", lms: [LM.SAND_ART, LM.LAB_1] },
+  { a: "W_GATE", b: "W_TRAP_S", road: "Service Road", lms: [LM.SAND_ART, LM.INSTALLATION_N] },
+  { a: "W_TRAP_S", b: "W_SW", road: "Service Road", lms: [LM.LAB_1] },
+
+  // Trapezium-Shaped Road around Installation -> Admin Block Tunnel (x = 178..235, y = 474)
+  { a: "W_TRAP_N", b: "TRAP_NW", road: "Trapezium Road", lms: [LM.INSTALLATION_N, LM.ADMIN_BLOCK] },
+  { a: "TRAP_NW", b: "TRAP_MID", road: "Trapezium Road", lms: [LM.INSTALLATION_N, LM.ADMIN_BLOCK] },
+  { a: "TRAP_MID", b: "TRAP_SW", road: "Trapezium Road", lms: [LM.INSTALLATION_N, LM.ADMIN_BLOCK] },
+  { a: "TRAP_SW", b: "W_TRAP_S", road: "Trapezium Road", lms: [LM.INSTALLATION_N, LM.LAB_1] },
+  { a: "TRAP_MID", b: "ADM_TUN_C", road: "Admin Block Tunnel", lms: [LM.ADMIN_BLOCK] },
+  { a: "ADM_TUN_C", b: "IW_MID", road: "Admin Block Tunnel", lms: [LM.EXPO_1] },
+  { a: "LOC_ADMIN", b: "ADM_TUN_C", road: "Inside Admin Block", lms: [LM.ADMIN_BLOCK], portalLink: true },
 
   // Top Service Road
   { a: "W_NW", b: "T_ADMIN", road: "Service Road", lms: [LM.KANHA] },
@@ -470,11 +505,27 @@ const EDGES = [
   // Bottom Service Road
   { a: "W_SW", b: "B_ADMIN", road: "Service Road", lms: [LM.LAB_1, LM.EXPO_1_DINING] },
   { a: "B_ADMIN", b: "B_CENTRAL", road: "Service Road", lms: [LM.EXPO_1_DINING, LM.MEDIA_ROOM] },
-  { a: "B_CENTRAL", b: "B_EXPO5_1", road: "Service Road", lms: [LM.VVIP_DINING, LM.EXPO_5] },
+  { a: "B_CENTRAL", b: "B_WATER_5", road: "Service Road", lms: [LM.VVIP_DINING] },
+  { a: "B_WATER_5", b: "B_TOILET_5", road: "Service Road", lms: [LM.VVIP_DINING] },
+  { a: "B_TOILET_5", b: "B_EXPO5_1", road: "Service Road", lms: [LM.VVIP_DINING, LM.EXPO_5] },
   { a: "B_EXPO5_1", b: "B_EXPO5_2", road: "Service Road", lms: [LM.EXPO_5] },
   { a: "B_EXPO5_2", b: "B_EXPO5_3", road: "Service Road", lms: [LM.EXPO_5] },
   { a: "B_EXPO5_3", b: "B_EXPO5_4", road: "Service Road", lms: [LM.EXPO_5] },
   { a: "B_EXPO5_4", b: "E_SE", road: "Service Road", lms: [LM.EXPO_5] },
+
+  // Facility Connectors (Toilets, Water Dispensers, Smoking Area)
+  { a: "C_TOP_CORR", b: "FAC_T_INAUG", road: "Walkway to Toilet", lms: [LM.INAUGURAL] },
+  { a: "IS_459", b: "FAC_T_HOLDING", road: "Walkway to Toilet", lms: [LM.HOLDING_AREA] },
+  { a: "B_TOILET_5", b: "FAC_T_EXPO5_S", road: "Service Road Side", lms: [LM.EXPO_5] },
+  { a: "WS_625_415", b: "FAC_T_EXPO2", road: "Courtyard Walkway", lms: [LM.EXPO_2] },
+  { a: "T_EXPO6_W", b: "FAC_T_GD1", road: "Service Road Side", lms: [LM.GD_1] },
+  { a: "E_NE", b: "FAC_T_GD2", road: "Service Road Side", lms: [LM.GD_2] },
+  { a: "E_EXPO3_S", b: "FAC_T_AVGC", road: "Service Road Side", lms: [LM.AVGC] },
+  { a: "B_ADMIN", b: "FAC_T_EXPO1_D", road: "Service Road Side", lms: [LM.EXPO_1_DINING] },
+  { a: "BK_NW", b: "FAC_W_ML_L", road: "Bathukamma Loop Road", lms: [LM.MINISTERS] },
+  { a: "WS_625_415", b: "FAC_W_ML_R", road: "Courtyard Walkway", lms: [LM.EXPO_2] },
+  { a: "B_WATER_5", b: "FAC_W_EXPO5_S", road: "Service Road Side", lms: [LM.VVIP_DINING] },
+  { a: "ML_625", b: "FAC_SMK_E2", road: "Ministers Lounge Road", lms: [LM.MINISTERS] },
 
   // Admin – Expo 1 Avenue (x = 235)
   { a: "T_ADMIN", b: "IW_ADMIN_TOP", road: "Admin – Expo 1 Avenue", lms: [LM.ADMIN_BLOCK, LM.EXPO_1] },
@@ -757,7 +808,8 @@ function runShortestPath(startId, goalId, adj) {
 
     open.delete(current);
     for (const edge of adj[current]) {
-      if (edge.to !== goalId && NODES[edge.to].kind === "loc") continue;
+      const nKind = NODES[edge.to].kind;
+      if (edge.to !== goalId && (nKind === "loc" || nKind === "facility")) continue;
       const tentativeG = (gScore[current] ?? Infinity) + edge.cost;
       if (tentativeG < (gScore[edge.to] ?? Infinity)) {
         cameFrom[edge.to] = current;
@@ -772,7 +824,52 @@ function runShortestPath(startId, goalId, adj) {
 }
 
 const SHOWCASE_STARTS = new Set(["Gate", "Registration", "Admin Block"]);
-const SHOWCASE_SKIP_DESTS = new Set(["Gate", "Registration", "Admin Block", "Expo Area 1"]);
+const SHOWCASE_SKIP_DESTS = new Set([
+  "Gate",
+  "Registration",
+  "Admin Block",
+  "Expo Area 1",
+  "General Dining – 1",
+  "General Dining – 2",
+  "AVGC Food Court",
+  "Expo Area 6"
+]);
+
+export function findNearestFacilityRoute(sourceName, facilityType) {
+  const srcLoc = VENUE_LOCATIONS.find((l) => l.id === sourceName);
+  if (!srcLoc) return null;
+  const candidates = Object.entries(NODES)
+    .filter(([, n]) => n.kind === "facility" && n.facilityType === facilityType)
+    .map(([id, n]) => ({ id, ...n }));
+  if (!candidates.length) return null;
+
+  const adj = buildAdjacency(sourceName, "__FACILITY__", false);
+  let best = null;
+  let bestDist = Infinity;
+
+  for (const fac of candidates) {
+    const res = runShortestPath(srcLoc.nodeId, fac.id, adj);
+    if (!res) continue;
+    const dist = res.edgesUsed.reduce((s, e) => s + (e.realDist || 0), 0);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = { fac, res };
+    }
+  }
+  if (!best) return null;
+
+  const dstLoc = {
+    id: best.fac.label,
+    name: best.fac.label,
+    shortName: best.fac.label,
+    category: "Facility",
+    x: best.fac.x,
+    y: best.fac.y,
+    relation: `Direct route from ${srcLoc.name}.`
+  };
+  const out = buildRouteOutput(srcLoc, dstLoc, best.res.nodeIds, best.res.edgesUsed, false);
+  return { ...out, facilityType };
+}
 
 export function findOptimalRoute(sourceName, destName, routeMode = "showcase") {
   const srcLoc = VENUE_LOCATIONS.find((l) => l.id === sourceName);
@@ -1015,52 +1112,55 @@ function buildRouteOutput(srcLoc, dstLoc, nodeIds, edgesUsed, isShowcaseRoute) {
           }
         );
 
-    const lmList = pickKeyLandmarks(leg, exclude);
-    const lmClause = lmList.length ? `, passing ${lmList.join(" and ")}` : "";
+    const lmList = pickKeyLandmarks(leg, exclude).slice(0, 1);
 
     let instruction = "";
     let landmarkNote = "";
 
     if (leg.isTunnel) {
-      instruction = `Walk about ${roundedM} metres straight through the connecting tunnel into ${dstLoc.name}.`;
-      landmarkNote = dstLoc.relation;
+      instruction = `Go ${roundedM} metres through the tunnel to ${dstLoc.name}.`;
+      landmarkNote = "";
+    } else if (leg.road.includes("Admin Block Tunnel")) {
+      const turnWord = turn === "left" ? "Turn left" : turn === "right" ? "Turn right" : "Go straight";
+      instruction = `${turnWord} and walk ${roundedM} metres through Admin Block Tunnel.`;
+      landmarkNote = "Direct indoor shortcut to Expo Area 1.";
     } else if (leg.road.includes("Hanger Area") && !isLast) {
       const prefix =
         turn === "left"
-          ? "Turn left and walk"
+          ? "Turn left, walk"
           : turn === "right"
-          ? "Turn right and walk"
-          : "Walk straight ahead";
-      instruction = `${prefix} about ${roundedM} metres through Hanger Area — Inaugural Hall is on your left and Telangana Pavilion is on your right.`;
-      landmarkNote = "You can also explore Expo Area 1 right behind you.";
+          ? "Turn right, walk"
+          : "Walk straight";
+      instruction = `${prefix} ${roundedM} metres through Hanger Area.`;
+      landmarkNote = "Inaugural Hall left · Telangana Pavilion right.";
     } else if (isFirst && isLast) {
-      instruction = `Walk about ${roundedM} metres straight ahead${lmClause} to reach ${dstLoc.name}.`;
-      landmarkNote = dstLoc.relation;
+      instruction = `Walk ${roundedM} metres straight to ${dstLoc.name}.`;
+      landmarkNote = "";
     } else if (isFirst) {
-      instruction = `Start at ${srcLoc.name} and walk about ${roundedM} metres straight ahead${lmClause}.`;
-      landmarkNote = lmList.length ? `Landmark: ${lmList.join(", ")}.` : `Follow the ${leg.road}.`;
+      instruction = `Start at ${srcLoc.name}. Walk ${roundedM} metres forward.`;
+      landmarkNote = lmList[0] ? `Pass ${lmList[0]}.` : "";
     } else if (isLast) {
       const turnPhrase =
         turn === "left"
-          ? `Turn left`
+          ? "Turn left"
           : turn === "right"
-          ? `Turn right`
+          ? "Turn right"
           : turn === "back"
-          ? `Turn around`
-          : `Go straight ahead`;
-      instruction = `${turnPhrase} and walk about ${roundedM} metres inside to reach ${dstLoc.name}.`;
-      landmarkNote = dstLoc.relation;
+          ? "Turn around"
+          : "Go straight";
+      instruction = `${turnPhrase}, walk ${roundedM} metres to ${dstLoc.name}.`;
+      landmarkNote = "";
     } else {
       const turnPhrase =
         turn === "left"
-          ? `Turn left`
+          ? "Turn left"
           : turn === "right"
-          ? `Turn right`
+          ? "Turn right"
           : turn === "back"
-          ? `Turn around`
-          : `Go straight forward`;
-      instruction = `${turnPhrase} onto the ${leg.road} and walk about ${roundedM} metres${lmClause}.`;
-      landmarkNote = lmList.length ? `Landmark: ${lmList.join(", ")}.` : `Continue on the ${leg.road}.`;
+          ? "Turn around"
+          : "Go straight";
+      instruction = `${turnPhrase} onto ${leg.road}. Walk ${roundedM} metres.`;
+      landmarkNote = lmList[0] ? `Pass ${lmList[0]}.` : "";
     }
 
     const segD = leg.points.map((p, idx) => `${idx === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");

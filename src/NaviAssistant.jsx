@@ -10,7 +10,7 @@ import {
   Toilet,
   X
 } from "lucide-react";
-import { VENUE_LOCATIONS } from "./venueGraph.js";
+import { findNearestFacilityRoute, VENUE_LOCATIONS } from "./venueGraph.js";
 import {
   EXPO2_EXHIBITORS,
   FACILITY_LOCATIONS,
@@ -29,6 +29,7 @@ export default function NaviAssistant({
   open,
   onClose,
   onOpenCampusRoute,
+  onOpenFacilityRoute,
   onOpenExpo2Booth
 }) {
   const [input, setInput] = useState("");
@@ -67,8 +68,11 @@ export default function NaviAssistant({
   };
 
   const answerFacilityAt = (locationId, facilityType) => {
-    const label = FACILITY_META[facilityType].label;
-    const answer = getFacilityGuidance(locationId, facilityType);
+    const noun = FACILITY_META[facilityType].noun;
+    const facRoute = findNearestFacilityRoute(locationId, facilityType);
+    const answer = facRoute
+      ? `From ${locationId}, go to ${facRoute.destination.name} (~${facRoute.totalMeters} metres): ${facRoute.steps.map((s) => s.instruction).join(" ")}`
+      : getFacilityGuidance(locationId, facilityType);
     setPendingFacility(null);
     pushMsg({ role: "user", text: `I am at ${locationId}` });
     pushMsg({
@@ -77,9 +81,10 @@ export default function NaviAssistant({
       facilityFollowups: { locationId, current: facilityType },
       actions: [
         {
-          label: `View ${locationId} on Map`,
-          type: "campus",
-          dest: locationId
+          label: `Navigate ${locationId} → Nearest ${noun}`,
+          type: "facility",
+          src: locationId,
+          facilityType
         }
       ]
     });
@@ -102,14 +107,25 @@ export default function NaviAssistant({
               low.includes(l.shortName.toLowerCase())
           );
     if (pendingFacility && matchedLoc) {
-      const answer = getFacilityGuidance(matchedLoc.id, pendingFacility);
       const fac = pendingFacility;
+      const noun = FACILITY_META[fac].noun;
+      const facRoute = findNearestFacilityRoute(matchedLoc.id, fac);
+      const answer = facRoute
+        ? `From ${matchedLoc.id}, go to ${facRoute.destination.name} (~${facRoute.totalMeters} metres): ${facRoute.steps.map((s) => s.instruction).join(" ")}`
+        : getFacilityGuidance(matchedLoc.id, fac);
       setPendingFacility(null);
       pushMsg({
         role: "bot",
         text: answer,
         facilityFollowups: { locationId: matchedLoc.id, current: fac },
-        actions: [{ label: `View ${matchedLoc.id} on Map`, type: "campus", dest: matchedLoc.id }]
+        actions: [
+          {
+            label: `Navigate ${matchedLoc.id} → Nearest ${noun}`,
+            type: "facility",
+            src: matchedLoc.id,
+            facilityType: fac
+          }
+        ]
       });
       return;
     }
@@ -122,12 +138,23 @@ export default function NaviAssistant({
 
     if (facType) {
       if (matchedLoc) {
-        const answer = getFacilityGuidance(matchedLoc.id, facType);
+        const noun = FACILITY_META[facType].noun;
+        const facRoute = findNearestFacilityRoute(matchedLoc.id, facType);
+        const answer = facRoute
+          ? `From ${matchedLoc.id}, go to ${facRoute.destination.name} (~${facRoute.totalMeters} metres): ${facRoute.steps.map((s) => s.instruction).join(" ")}`
+          : getFacilityGuidance(matchedLoc.id, facType);
         pushMsg({
           role: "bot",
           text: answer,
           facilityFollowups: { locationId: matchedLoc.id, current: facType },
-          actions: [{ label: `View ${matchedLoc.id} on Map`, type: "campus", dest: matchedLoc.id }]
+          actions: [
+            {
+              label: `Navigate ${matchedLoc.id} → Nearest ${noun}`,
+              type: "facility",
+              src: matchedLoc.id,
+              facilityType: facType
+            }
+          ]
         });
       } else {
         setPendingFacility(facType);
@@ -327,6 +354,8 @@ export default function NaviAssistant({
                         onClose();
                         if (act.type === "booth") {
                           onOpenExpo2Booth(act.booth);
+                        } else if (act.type === "facility" && onOpenFacilityRoute) {
+                          onOpenFacilityRoute(act.src, act.facilityType);
                         } else {
                           onOpenCampusRoute(act.dest, act.src || "Gate");
                         }
